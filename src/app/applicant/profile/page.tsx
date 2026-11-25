@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PropertyPhoto } from "@/components/media/property-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
@@ -75,7 +76,17 @@ export default function ApplicantProfilePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
+        {linkedResident || application?.status === "checked_in" ? (
+          <div className="relative h-28 bg-[var(--surface-muted)]">
+            <PropertyPhoto
+              id="social-plaza"
+              locale={locale}
+              sizes="(max-width: 768px) 100vw, 720px"
+              className="object-center"
+            />
+          </div>
+        ) : null}
         <CardHeader>
           <CardTitle>
             {locale === "it" ? "Transizione a residente" : "Resident transition"}

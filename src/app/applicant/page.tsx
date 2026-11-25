@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { ArrowRight, MessageSquare } from "lucide-react";
 import { ProgressTimeline } from "@/components/applicant/progress-timeline";
+import { PropertyLogo, PropertyPhoto } from "@/components/media/property-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,14 +32,38 @@ export default function ApplicantHomePage() {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-[var(--accent)]">
-          Via Marconi
-        </p>
-        <h1 className="text-xl font-semibold tracking-tight text-[var(--foreground)]">
-          {t.applicant.welcome}, {applicant.firstName}
-        </h1>
-        <p className="text-sm text-[var(--muted)]">{t.applicant.description}</p>
+      <section className="grid gap-4 md:grid-cols-2 md:items-stretch">
+        <div className="relative h-[200px] overflow-hidden rounded-lg bg-[var(--surface-muted)] md:h-auto md:min-h-[220px]">
+          <PropertyPhoto
+            id="social-plaza"
+            locale={locale}
+            sizes="(max-width: 768px) 100vw, 480px"
+            preload
+            className="object-center"
+          />
+          <div className="absolute left-3 top-3 rounded-md bg-[var(--surface)] px-2 py-1">
+            <PropertyLogo className="h-7 w-[4.25rem]" />
+          </div>
+        </div>
+        <div className="flex flex-col justify-center gap-3">
+          <div className="space-y-1">
+            <p className="text-xs font-medium uppercase tracking-wide text-[var(--brand-petrol)]">
+              Via Marconi — A Student Place
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--foreground)]">
+              {t.applicant.welcome}, {applicant.firstName}
+            </h1>
+            <p className="text-sm text-[var(--muted)]">{t.applicant.description}</p>
+          </div>
+          {next ? (
+            <Button asChild className="w-full" size="lg">
+              <Link href={next.href}>
+                {locale === "it" ? next.label.it : next.label.en}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </section>
 
       <Card>
@@ -74,25 +99,6 @@ export default function ApplicantHomePage() {
           </div>
         </CardContent>
       </Card>
-
-      {next ? (
-        <Card className="border-[var(--accent)]/30 bg-[var(--accent-soft)]/40">
-          <CardHeader>
-            <CardTitle>{t.applicant.nextAction}</CardTitle>
-            <CardDescription>
-              {locale === "it" ? next.label.it : next.label.en}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full" size="lg">
-              <Link href={next.href}>
-                {locale === "it" ? next.label.it : next.label.en}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card>
         <CardHeader>

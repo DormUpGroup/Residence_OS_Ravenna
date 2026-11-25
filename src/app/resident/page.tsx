@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Wrench,
 } from "lucide-react";
+import { PropertyPhoto } from "@/components/media/property-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,16 +64,23 @@ export default function ResidentHomePage() {
 
   return (
     <div className="space-y-5">
-      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-        <div className="relative h-36 bg-[linear-gradient(145deg,#1c1917_0%,#166534_78%)]">
-          <div className="absolute inset-0 flex flex-col justify-end p-4 text-white">
-            <p className="text-xs uppercase tracking-[0.12em] opacity-90">
+      <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+        <div className="relative h-[168px] bg-[var(--surface-muted)]">
+          <PropertyPhoto
+            id="property-hero"
+            locale={locale}
+            sizes="(max-width: 768px) 100vw, 512px"
+            preload
+            className="object-[center_40%]"
+          />
+          <div className="absolute inset-x-0 bottom-0 bg-[var(--brand-charcoal)] px-4 py-2.5 text-white">
+            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/75">
               {property.shortName}
             </p>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-lg font-semibold tracking-tight">
               {t.resident.welcome}, {resident.firstName}
             </h1>
-            <p className="mt-1 text-sm text-white/85">
+            <p className="text-xs text-white/80">
               {apartment?.code} · {room?.code}
               {room?.type === "twin" && bed ? ` · ${bed.code}` : ""}
             </p>

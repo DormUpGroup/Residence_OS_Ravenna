@@ -2555,6 +2555,28 @@ export const useResidenceStore = create<ResidenceStore>()(
     }),
     {
       name: DEMO_STORAGE_KEY,
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<ResidenceStore>;
+        const base = current as ResidenceStore;
+        return {
+          ...base,
+          ...saved,
+          property: {
+            ...base.property,
+            ...(saved.property ?? {}),
+            name: base.property.name,
+            shortName: base.property.shortName,
+            operator: base.property.operator,
+            address: base.property.address,
+            city: base.property.city,
+            country: base.property.country,
+            email: base.property.email,
+            phone: base.property.phone,
+            website: base.property.website,
+            secretariat: base.property.secretariat,
+          },
+        };
+      },
       partialize: (state) => ({
         property: state.property,
         apartments: state.apartments,

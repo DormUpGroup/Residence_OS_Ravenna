@@ -21,6 +21,7 @@ import {
   Search,
 } from "lucide-react";
 import { toast } from "sonner";
+import { RoomTypeGallery } from "@/components/media/room-type-media";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -187,6 +188,9 @@ function BedDrawer({
       widthClass="w-full max-w-lg"
     >
       <div className="space-y-4">
+        {ctx.room ? (
+          <RoomTypeGallery key={ctx.room.type} roomType={ctx.room.type} locale={locale} />
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge value={ctx.bed.status} />
           {ctx.room ? (

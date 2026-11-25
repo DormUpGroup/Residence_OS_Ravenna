@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { toast } from "sonner";
+import { PropertyPhoto } from "@/components/media/property-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -92,6 +93,7 @@ export function MessagesClient() {
           createdAt: new Date().toISOString(),
           suggestMaintenance: reply.suggestMaintenance,
           offerStaffContact: reply.offerStaffContact,
+          mediaIds: reply.mediaIds,
         },
       ]);
       setPendingReply(reply.suggestMaintenance ? reply : null);
@@ -282,6 +284,18 @@ export function MessagesClient() {
                   }`}
                 >
                   {msg.body}
+                  {msg.role === "assistant" && msg.mediaIds && msg.mediaIds.length > 0 ? (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {msg.mediaIds.map((id) => (
+                        <div
+                          key={id}
+                          className="relative aspect-[4/3] overflow-hidden rounded-md bg-[var(--surface-muted)]"
+                        >
+                          <PropertyPhoto id={id} locale={locale} sizes="180px" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ))}
               {thinking ? (

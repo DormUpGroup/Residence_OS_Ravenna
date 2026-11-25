@@ -1,6 +1,26 @@
 # Residence OS — Progress
 
-Last updated: 2026-11-25 (demo rehearsal pass)
+Last updated: 2026-11-25 (Via Marconi property media)
+
+## Property media
+
+### Implemented
+
+- [x] Local brand, architecture, room and facility photographs in `public/images/via-marconi/` (JPEG/PNG originals plus WebP used at runtime)
+- [x] Shared registry `src/lib/property-media.ts` with bilingual alt text, sources, attribution and room-type galleries
+- [x] Management: logo in the sidebar, compact overview identity card, room-type thumb in applications and resident profiles, gallery in the occupancy drawer, labeled property-context photo on operations
+- [x] Applicant: social-plaza welcome, room-type offer gallery, wayfinding and corridor on arrival, verified address and secretariat contacts, welcome photo after check-in
+- [x] Resident: property welcome photo, accommodation gallery, facility cards in the guide (laundry stays an icon), assistant image cards for study room, coffee and navigation
+- [x] Source record in `docs/MEDIA_SOURCES.md`
+- [x] Verified property address, email and phone overlaid onto persisted demo state without resetting other records
+
+### Verification
+
+- TypeScript `tsc --noEmit` and ESLint on the edited files passed.
+- Browser check at 1440×900: management overview shows the logo, the skylight common-space photo and the store metrics (18 / 36 / 44) while KPIs stay in view.
+- Browser check at 390×844 and 375×812: applicant welcome photo loads and the next action sits inside the first screen (bottom around 516px on an 812px height). Resident guide photos for study room, social plaza, lounge, coffee, wayfinding and corridor load; the laundry file is not rendered.
+- Changing the new-application room type from single to twin switches the preview from `single-room.webp` to `twin-room.webp`.
+- The dev overlay reported hydration mismatches caused by inspection attributes (`data-cursor-ref`) and once hit a maximum update depth while that overlay was open. Reloading the resident and guide pages rendered the content and images.
 
 ## Phase 0 — Foundation
 

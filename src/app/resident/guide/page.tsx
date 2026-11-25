@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Search } from "lucide-react";
+import { PropertyPhoto } from "@/components/media/property-photo";
+import { ArrowLeft, Search, WashingMachine } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,9 +54,35 @@ export default function GuidePage() {
       ) : (
         <div className="space-y-2">
           {items.map((item) => (
-            <Card key={item.id}>
+            <Card key={item.id} className="overflow-hidden">
+              {item.visual?.type === "photos" ? (
+                <div
+                  className={
+                    item.visual.mediaIds.length > 1 ? "grid grid-cols-2" : "block"
+                  }
+                >
+                  {item.visual.mediaIds.map((id) => (
+                    <div
+                      key={id}
+                      className="relative aspect-[4/3] bg-[var(--surface-muted)]"
+                    >
+                      <PropertyPhoto
+                        id={id}
+                        locale={locale}
+                        sizes="(max-width: 768px) 100vw, 360px"
+                        className="object-center"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
-                <CardTitle>{item.title[locale]}</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  {item.visual?.type === "icon" && item.visual.icon === "laundry" ? (
+                    <WashingMachine className="h-4 w-4 text-[var(--brand-petrol)]" />
+                  ) : null}
+                  {item.title[locale]}
+                </CardTitle>
                 <Badge variant={item.verified ? "default" : "warning"}>
                   {item.verified ? t.resident.verified : t.resident.demoContent}
                 </Badge>

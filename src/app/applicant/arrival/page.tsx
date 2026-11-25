@@ -2,6 +2,7 @@
 
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
+import { PropertyPhoto } from "@/components/media/property-photo";
 import { CheckCircle2, KeyRound, MapPin, Phone, Shield } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
@@ -86,6 +87,20 @@ export default function ApplicantArrivalPage() {
         </CardContent>
       </Card>
 
+      <div className="grid grid-cols-2 gap-2">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-[var(--surface-muted)]">
+          <PropertyPhoto id="wayfinding" locale={locale} sizes="(max-width: 768px) 50vw, 360px" />
+        </div>
+        <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-[var(--surface-muted)]">
+          <PropertyPhoto id="corridor" locale={locale} sizes="(max-width: 768px) 50vw, 360px" />
+        </div>
+      </div>
+      <p className="text-[11px] text-[var(--muted)]">
+        {locale === "it"
+          ? "Segnaletica e corridoio della residenza, come riferimento visivo."
+          : "Residence signage and corridor, as visual reference."}
+      </p>
+
       <Card>
         <CardHeader>
           <CardTitle>{t.applicant.arrivalInstructions}</CardTitle>
@@ -104,7 +119,9 @@ export default function ApplicantArrivalPage() {
           <CardTitle>{t.applicant.openingHours}</CardTitle>
         </CardHeader>
         <CardContent className="text-sm">
-          {property.secretariat.days} · {property.secretariat.hours}
+          {locale === "it"
+            ? `${property.secretariat.days} · ${property.secretariat.hours}`
+            : `Monday–Friday · ${property.secretariat.hours}`}
         </CardContent>
       </Card>
 
@@ -164,8 +181,9 @@ export default function ApplicantArrivalPage() {
         </CardHeader>
         <CardContent className="space-y-1 text-sm text-[var(--muted)]">
           <div>{property.operator}</div>
-          <div>segreteria@viamarconi-demo.it</div>
-          <div>+39 0544 000 000 (demo)</div>
+          <div>{property.address}</div>
+          <div>{property.email}</div>
+          <div>{property.phone}</div>
         </CardContent>
       </Card>
     </div>

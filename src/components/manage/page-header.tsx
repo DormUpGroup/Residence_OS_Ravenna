@@ -20,7 +20,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur md:px-6",
+        "sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3 md:px-6",
         className,
       )}
     >

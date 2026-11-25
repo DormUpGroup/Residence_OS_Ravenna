@@ -1,3 +1,4 @@
+import type { PropertyMediaId } from "@/lib/property-media";
 import type { Locale } from "@/lib/types";
 
 export type AssistantIntent =
@@ -6,6 +7,9 @@ export type AssistantIntent =
   | "satispay"
   | "secretariat"
   | "access"
+  | "study"
+  | "coffee"
+  | "navigation"
   | "rent"
   | "maintenance"
   | "heating"
@@ -23,6 +27,7 @@ export type AssistantReply = {
   maintenanceTitle?: { it: string; en: string };
   maintenanceDescription?: { it: string; en: string };
   offerStaffContact?: boolean;
+  mediaIds?: PropertyMediaId[];
 };
 
 const INTENT_PATTERNS: Array<{ intent: AssistantIntent; patterns: RegExp[] }> = [
@@ -59,6 +64,18 @@ const INTENT_PATTERNS: Array<{ intent: AssistantIntent; patterns: RegExp[] }> = 
   {
     intent: "access",
     patterns: [/badge/i, /chiav/i, /access/i, /ingresso/i, /door/i, /porta/i],
+  },
+  {
+    intent: "study",
+    patterns: [/aula studio/i, /study room/i, /sala studio/i, /emeroteca/i],
+  },
+  {
+    intent: "coffee",
+    patterns: [/caffetteria/i, /caff[eè]/i, /coffee/i, /area pausa/i],
+  },
+  {
+    intent: "navigation",
+    patterns: [/segnaletica/i, /wayfinding/i, /orient/i, /corridoio/i, /social plaza/i, /piazza sociale/i],
   },
   {
     intent: "rent",
@@ -174,6 +191,32 @@ export function replyForIntent(
           ? "Accesso con badge elettronico e chiave fisica. Non è previsto lo sblocco remoto delle porte. Se hai perso il badge, apri una richiesta «Badge e chiavi» o scrivi in segreteria."
           : "Access uses an electronic badge and physical key. Remote door unlocking is not available. If you lost your badge, open an Access badge request or message the secretariat.",
     },
+    study: {
+      intent: "study",
+      mediaIds: ["study-room"],
+      text:
+        locale === "it"
+          ? "L'aula studio è uno spazio comune della residenza, con tavoli. In questo prototipo non ci sono orari di prenotazione."
+          : "The study room is a shared space in the residence, with tables. This prototype does not include booking hours.",
+    },
+    coffee: {
+      intent: "coffee",
+      mediaIds: ["coffee-area"],
+      text:
+        locale === "it"
+          ? "L'area caffè e pausa è negli spazi comuni. Non sono indicati listini o orari di servizio aggiuntivi."
+          : "The coffee and break area is in the common spaces. Menus and extra service hours are not listed here.",
+    },
+    navigation: {
+      intent: "navigation",
+      mediaIds: /social|piazza/i.test(originalMessage ?? "")
+        ? ["social-plaza"]
+        : ["wayfinding", "corridor"],
+      text:
+        locale === "it"
+          ? "Per orientarti usa la segnaletica e i corridoi. L'accesso resta con badge elettronico e chiave fisica."
+          : "Use the signs and corridors to find your way. Access still uses an electronic badge and a physical key.",
+    },
     rent: {
       intent: "rent",
       text:
@@ -251,4 +294,5 @@ export type ChatMessage = {
   createdAt: string;
   suggestMaintenance?: boolean;
   offerStaffContact?: boolean;
+  mediaIds?: PropertyMediaId[];
 };

@@ -14,6 +14,11 @@
   --danger-soft: #fee2e2;
   --warning: #b45309;
   --warning-soft: #ffedd5;
+  --brand-lime: #b0c653;
+  --brand-orange: #e77c37;
+  --brand-petrol: #073e56;
+  --brand-warm: #f7f6f2;
+  --brand-charcoal: #202421;
   --radius: 8px;
 }
 
@@ -47,6 +52,13 @@ body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.45;
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 a {

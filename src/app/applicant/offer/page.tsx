@@ -91,10 +91,31 @@ export default function ApplicantOfferPage() {
       <OfferVisual
         apartmentCode={offer.apartment.code}
         roomCode={offer.room.code}
-        roomType={
-          offer.room.type === "single" ? t.applicant.single : t.applicant.twin
-        }
+        roomType={offer.room.type}
+        locale={locale}
       />
+
+      {canRespond ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button className="min-h-11 flex-1" size="lg" onClick={onAccept}>
+            {t.applicant.acceptOffer}
+          </Button>
+          <Button
+            className="min-h-11 flex-1"
+            size="lg"
+            variant="outline"
+            onClick={onDecline}
+          >
+            {t.applicant.declineOffer}
+          </Button>
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="py-4 text-sm">
+            {accepted ? t.applicant.offerAccepted : t.applicant.offerDeclined}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -155,27 +176,6 @@ export default function ApplicantOfferPage() {
         </CardContent>
       </Card>
 
-      {canRespond ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button className="min-h-11 flex-1" size="lg" onClick={onAccept}>
-            {t.applicant.acceptOffer}
-          </Button>
-          <Button
-            className="min-h-11 flex-1"
-            size="lg"
-            variant="outline"
-            onClick={onDecline}
-          >
-            {t.applicant.declineOffer}
-          </Button>
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="py-4 text-sm">
-            {accepted ? t.applicant.offerAccepted : t.applicant.offerDeclined}
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

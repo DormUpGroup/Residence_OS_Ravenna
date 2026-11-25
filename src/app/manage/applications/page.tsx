@@ -6,6 +6,7 @@ import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { Kanban, LayoutList, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { RoomTypeThumb } from "@/components/media/room-type-media";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -185,6 +186,11 @@ function CreateApplicationModal({
             <X className="h-4 w-4" />
           </Button>
         </div>
+        <RoomTypeThumb
+          roomType={form.preferredRoomType}
+          locale={locale}
+          className="mb-4"
+        />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs">
             <span className="text-[var(--muted)]">{t(locale, "Nome", "First name")} *</span>
@@ -453,6 +459,13 @@ function ApplicationDetailDrawer({
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
             {t(locale, "Alloggio", "Accommodation")}
           </h3>
+          <RoomTypeThumb
+            roomType={
+              (pickBedId ? getBedContext(state, pickBedId)?.room?.type : undefined) ??
+              application.preferredRoomType
+            }
+            locale={locale}
+          />
           <dl className="grid gap-1 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-[var(--muted)]">{t(locale, "Tipo camera", "Room type")}</dt>

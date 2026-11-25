@@ -1,4 +1,9 @@
+import type { PropertyMediaId } from "@/lib/property-media";
 import type { Locale } from "@/lib/types";
+
+export type GuideVisual =
+  | { type: "photos"; mediaIds: PropertyMediaId[] }
+  | { type: "icon"; icon: "laundry" };
 
 export type GuideItem = {
   id: string;
@@ -7,6 +12,7 @@ export type GuideItem = {
   body: { it: string; en: string };
   verified: boolean;
   keywords: string[];
+  visual?: GuideVisual;
 };
 
 export const RESIDENCE_GUIDE: GuideItem[] = [
@@ -18,11 +24,59 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
       en: "Secretariat opening hours",
     },
     body: {
-      it: "La segreteria è aperta dal lunedì al venerdì, 09:00–14:00. Contatti via email o Instagram come da sito pubblico.",
-      en: "The secretariat is open Monday–Friday, 09:00–14:00. Contact via email or Instagram as listed on the public website.",
+      it: "La segreteria è aperta dal lunedì al venerdì, 09:00–14:00. Email viamarconi@ravimm.it · +39 393 4770225.",
+      en: "The secretariat is open Monday–Friday, 09:00–14:00. Email viamarconi@ravimm.it · +39 393 4770225.",
     },
     verified: true,
     keywords: ["segreteria", "orari", "hours", "secretariat", "apertura"],
+  },
+  {
+    id: "study-room",
+    category: "facilities",
+    title: { it: "Aula studio", en: "Study room" },
+    body: {
+      it: "Aula studio condivisa, con tavoli, negli spazi comuni della residenza.",
+      en: "Shared study room with tables, in the residence common spaces.",
+    },
+    verified: true,
+    keywords: ["aula", "studio", "study", "studiare"],
+    visual: { type: "photos", mediaIds: ["study-room"] },
+  },
+  {
+    id: "social-plaza",
+    category: "facilities",
+    title: { it: "Social plaza", en: "Social plaza" },
+    body: {
+      it: "Spazio comune interno con tavoli, per incontrarsi fuori dall'appartamento.",
+      en: "Indoor common space with tables, for meeting outside the apartment.",
+    },
+    verified: true,
+    keywords: ["social", "plaza", "piazza", "comune"],
+    visual: { type: "photos", mediaIds: ["social-plaza"] },
+  },
+  {
+    id: "lounge",
+    category: "facilities",
+    title: { it: "Soggiorno e lounge", en: "Living and lounge" },
+    body: {
+      it: "Seduta condivisa negli spazi comuni della residenza.",
+      en: "Shared seating in the residence common spaces.",
+    },
+    verified: true,
+    keywords: ["lounge", "soggiorno", "living", "divano"],
+    visual: { type: "photos", mediaIds: ["lounge"] },
+  },
+  {
+    id: "coffee",
+    category: "facilities",
+    title: { it: "Area caffè e pausa", en: "Coffee and break area" },
+    body: {
+      it: "Area caffè e pausa negli spazi comuni, con tavoli.",
+      en: "Coffee and break area in the common spaces, with tables.",
+    },
+    verified: true,
+    keywords: ["caffè", "caffe", "coffee", "pausa", "caffetteria"],
+    visual: { type: "photos", mediaIds: ["coffee-area"] },
   },
   {
     id: "laundry",
@@ -37,6 +91,19 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
     },
     verified: true,
     keywords: ["lavanderia", "laundry", "satispay", "washing"],
+    visual: { type: "icon", icon: "laundry" },
+  },
+  {
+    id: "wayfinding",
+    category: "access",
+    title: { it: "Muoversi in residenza", en: "Getting around the residence" },
+    body: {
+      it: "La segnaletica interna indica i servizi. I corridoi collegano gli appartamenti. L'accesso resta con badge elettronico e chiave fisica.",
+      en: "Interior signs point to the facilities. Corridors connect the apartments. Access still uses an electronic badge and a physical key.",
+    },
+    verified: true,
+    keywords: ["corridoio", "segnaletica", "wayfinding", "orientamento", "ingresso"],
+    visual: { type: "photos", mediaIds: ["wayfinding", "corridor"] },
   },
   {
     id: "access",
@@ -130,8 +197,8 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
       en: "Contact details",
     },
     body: {
-      it: "Via Guglielmo Marconi, Ravenna · Operatore: Ravimm S.p.A. · Canali: email, Instagram, form WordPress.",
-      en: "Via Guglielmo Marconi, Ravenna · Operator: Ravimm S.p.A. · Channels: email, Instagram, WordPress form.",
+      it: "Via Walter Suzzi 2, 48124 Ravenna · Ravimm S.p.A. · viamarconi@ravimm.it · +39 393 4770225 · lun–ven 09:00–14:00.",
+      en: "Via Walter Suzzi 2, 48124 Ravenna · Ravimm S.p.A. · viamarconi@ravimm.it · +39 393 4770225 · Mon–Fri 09:00–14:00.",
     },
     verified: true,
     keywords: ["contatti", "contact", "email", "indirizzo", "address"],

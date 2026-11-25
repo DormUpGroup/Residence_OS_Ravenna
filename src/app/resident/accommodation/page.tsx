@@ -4,6 +4,7 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { ArrowLeft, MapPin } from "lucide-react";
+import { RoomTypeGallery } from "@/components/media/room-type-media";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,11 +27,18 @@ export default function AccommodationPage() {
       <Button asChild variant="ghost" size="sm" className="-ml-2">
         <Link href="/resident"><ArrowLeft className="h-4 w-4" />{t.common.back}</Link>
       </Button>
-      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[linear-gradient(160deg,#1c1917_0%,#14532d_100%)]">
-        <div className="px-4 pb-4 pt-20 text-white">
-          <h1 className="text-xl font-semibold">{t.resident.myAccommodation}</h1>
-          <p className="mt-1 text-sm text-white/85">{apartment?.label} · {room?.code}</p>
-        </div>
+      <section className="space-y-2">
+        <h1 className="text-xl font-semibold">{t.resident.myAccommodation}</h1>
+        <p className="text-sm text-[var(--muted)]">{apartment?.label} · {room?.code}</p>
+        {room ? (
+          <RoomTypeGallery
+            key={room.type}
+            roomType={room.type}
+            locale={locale}
+            preload
+            maxHeight={320}
+          />
+        ) : null}
       </section>
       <Card>
         <CardHeader>

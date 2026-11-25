@@ -17,6 +17,7 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
+import { PropertyLogo } from "@/components/media/property-photo";
 import { Button } from "@/components/ui/button";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
@@ -97,18 +98,19 @@ export function ManageSidebar() {
         collapsed ? "w-[64px]" : "w-56",
       )}
     >
-      <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-3">
+      <div className="flex items-center justify-between gap-1 border-b border-[var(--border)] border-t-[3px] border-t-[var(--brand-lime)] px-3 py-3">
         {!collapsed ? (
-          <div className="min-w-0">
-            <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--accent)]">
-              Residence OS
+          <div className="flex min-w-0 items-center gap-2">
+            <PropertyLogo className="h-8 w-[4.5rem]" preload />
+            <div className="min-w-0">
+              <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted)]">
+                Residence OS
+              </div>
+              <div className="truncate text-xs font-semibold">{property.shortName}</div>
             </div>
-            <div className="truncate text-sm font-semibold">{property.shortName}</div>
           </div>
         ) : (
-          <div className="mx-auto h-7 w-7 rounded-md bg-[var(--accent-soft)] text-center text-xs font-bold leading-7 text-[var(--accent)]">
-            VM
-          </div>
+          <PropertyLogo className="mx-auto h-7 w-7" />
         )}
         <Button
           size="icon"

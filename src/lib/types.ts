@@ -87,6 +87,9 @@ export interface PropertyConfig {
   address: string;
   city: string;
   country: string;
+  email: string;
+  phone: string;
+  website: string;
   apartments: number;
   rooms: number;
   beds: number;

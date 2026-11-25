@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { Kanban, LayoutList, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { PropertyPhoto } from "@/components/media/property-photo";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -616,6 +617,22 @@ export default function ManageOperationsPage() {
         ) : (
           <MaintenancePanel locale={locale} />
         )}
+
+        <aside className="flex items-center gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
+          <div className="relative h-[88px] w-[140px] shrink-0 overflow-hidden rounded-md bg-[var(--surface-muted)]">
+            <PropertyPhoto id="property-hero" locale={locale} sizes="140px" />
+          </div>
+          <div className="min-w-0 text-xs leading-relaxed text-[var(--muted)]">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--foreground)]">
+              {t(locale, "Contesto immobile", "Property context")}
+            </div>
+            {t(
+              locale,
+              "Fotografia degli spazi comuni di Via Marconi. Non è evidenza di una segnalazione di manutenzione.",
+              "Photograph of Via Marconi common spaces. It is not evidence of a maintenance report.",
+            )}
+          </div>
+        </aside>
       </div>
 
       <Drawer

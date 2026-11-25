@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PropertyLogo } from "@/components/media/property-photo";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
@@ -14,27 +15,32 @@ type PortalShellProps = {
 
 export function PortalShell({ children, variant, nav }: PortalShellProps) {
   const locale = useResidenceStore((s) => s.locale);
-  const property = useResidenceStore((s) => s.property);
   const pathname = usePathname();
   const t = getDictionary(locale);
+  const width = "max-w-3xl";
 
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-[var(--background)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-          <div>
-            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--accent)]">
-              {property.shortName}
+    <div className="flex min-h-full flex-1 flex-col bg-[var(--brand-warm)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--border)] border-t-[3px] border-t-[var(--brand-lime)] bg-[var(--surface)]">
+        <div className={cn("mx-auto flex items-center justify-between px-4 py-3", width)}>
+          <div className="flex min-w-0 items-center gap-2">
+            <PropertyLogo className="h-8 w-[4.75rem]" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--brand-petrol)]">
+                {t.brand}
+              </div>
+              <div className="truncate text-sm font-semibold text-[var(--foreground)]">
+                {variant === "applicant" ? t.applicant.title : t.resident.title}
+              </div>
             </div>
-            <div className="text-sm font-semibold text-[var(--foreground)]">
-              {variant === "applicant" ? t.applicant.title : t.resident.title}
-            </div>
-          </div>
-          <div className="rounded-md bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-medium text-[var(--accent)]">
-            {t.brand}
           </div>
         </div>
-        <nav className="mx-auto flex max-w-lg gap-1 overflow-x-auto px-3 pb-2">
+        <nav
+          className={cn(
+            "mx-auto flex gap-1 overflow-x-auto px-3 pb-2 md:flex-wrap md:overflow-visible",
+            width,
+          )}
+        >
           {nav.map((item) => {
             const active =
               item.href === "/applicant" || item.href === "/resident"
@@ -57,7 +63,7 @@ export function PortalShell({ children, variant, nav }: PortalShellProps) {
           })}
         </nav>
       </header>
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 py-5 pb-28">{children}</main>
+      <main className={cn("mx-auto w-full flex-1 px-4 py-5 pb-28", width)}>{children}</main>
     </div>
   );
 }

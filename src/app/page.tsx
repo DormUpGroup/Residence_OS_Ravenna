@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Building2, UserRound, Users } from "lucide-react";
+import { PropertyLogo, PropertyPhoto } from "@/components/media/property-photo";
 import { Button } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useResidenceStore } from "@/store/use-residence-store";
@@ -13,21 +14,28 @@ export default function DemoEntryPage() {
   const t = getDictionary(locale);
 
   return (
-    <div className="relative flex min-h-full flex-1 flex-col overflow-hidden">
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 50% at 20% -10%, #dcfce7 0%, transparent 55%), radial-gradient(ellipse 60% 40% at 100% 0%, #f5f5f4 0%, transparent 50%), linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%)",
-        }}
-      />
+    <div className="relative flex min-h-full flex-1 flex-col bg-[var(--brand-warm)]">
       <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-5 py-16">
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
-          {t.brand}
-        </p>
-        <h1 className="mt-3 max-w-xl text-2xl font-semibold tracking-tight text-[var(--foreground)] sm:text-[1.75rem]">
-          {t.demo.tagline}
-        </h1>
+        <div className="flex items-center gap-3">
+          <PropertyLogo className="h-10 w-[6.5rem]" />
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--brand-petrol)]">
+            {t.brand}
+          </p>
+        </div>
+        <div className="mt-6 grid items-center gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <div className="relative h-[88px] w-[140px] overflow-hidden rounded-md bg-[var(--surface-muted)]">
+            <PropertyPhoto
+              id="property-hero"
+              locale={locale}
+              sizes="140px"
+              preload
+              className="object-center"
+            />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--foreground)] sm:text-[1.75rem]">
+            {t.demo.tagline}
+          </h1>
+        </div>
         <p className="mt-2 text-sm text-[var(--foreground)]">
           {property.name}
           <span className="text-[var(--muted)]"> · {property.operator}</span>

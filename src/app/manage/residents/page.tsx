@@ -6,6 +6,7 @@ import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
+import { RoomTypeThumb } from "@/components/media/room-type-media";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -274,6 +275,10 @@ function ResidentDetailDrawer({
         ) : null}
 
         {tab === "accommodation" && ctx ? (
+          <div className="space-y-3">
+          {ctx.room ? (
+            <RoomTypeThumb roomType={ctx.room.type} locale={locale} />
+          ) : null}
           <dl className="grid gap-1.5 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-[var(--muted)]">{t(locale, "Appartamento", "Apartment")}</dt>
@@ -308,6 +313,7 @@ function ResidentDetailDrawer({
               </dd>
             </div>
           </dl>
+          </div>
         ) : null}
 
         {tab === "documents" ? (

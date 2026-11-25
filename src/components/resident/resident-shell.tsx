@@ -9,6 +9,7 @@ import {
   UserRound,
   Wrench,
 } from "lucide-react";
+import { PropertyLogo } from "@/components/media/property-photo";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
@@ -24,23 +25,22 @@ const NAV = [
 export function ResidentShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const locale = useResidenceStore((s) => s.locale);
-  const property = useResidenceStore((s) => s.property);
   const t = getDictionary(locale);
 
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-[var(--background)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm">
+    <div className="flex min-h-full flex-1 flex-col bg-[var(--brand-warm)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--border)] border-t-[3px] border-t-[var(--brand-lime)] bg-[var(--surface)]">
         <div className="mx-auto flex w-full max-w-lg items-center justify-between px-4 py-3">
-          <div>
-            <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--accent)]">
-              {property.shortName}
+          <div className="flex min-w-0 items-center gap-2">
+            <PropertyLogo className="h-8 w-[4.75rem]" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--brand-petrol)]">
+                {t.brand}
+              </div>
+              <div className="truncate text-sm font-semibold text-[var(--foreground)]">
+                {t.resident.title}
+              </div>
             </div>
-            <div className="text-sm font-semibold text-[var(--foreground)]">
-              {t.resident.title}
-            </div>
-          </div>
-          <div className="rounded-md bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-medium text-[var(--accent)]">
-            {t.brand}
           </div>
         </div>
       </header>

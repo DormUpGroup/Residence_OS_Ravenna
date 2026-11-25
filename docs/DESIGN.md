@@ -20,6 +20,18 @@ Inspired by Linear, Attio, Front, and Mews. Professional, compact, information-d
 
 No purple gradients, glassmorphism, or dark-mode-first styling.
 
+Property brand tokens are approximate and used sparingly. They do not replace semantic status colors.
+
+| Token | Role | Value |
+|-------|------|-------|
+| `--brand-lime` | Thin identity rule only | `#B0C653` |
+| `--brand-orange` | Present in the logo and photography | `#E77C37` |
+| `--brand-petrol` | Small labels on student portals | `#073E56` |
+| `--brand-warm` | Applicant and resident canvas | `#F7F6F2` |
+| `--brand-charcoal` | Solid caption bar on the resident photo | `#202421` |
+
+Lime is not used as text on white. Management stays on the neutral canvas. Student portals use the warm canvas, the original logo, and a 3px lime rule on the header.
+
 ## Typography
 
 - Primary: **Geist Sans** (via `next/font`)
@@ -64,6 +76,12 @@ Subtle only: fade/slide for panels, soft hover states. No decorative animation n
 ## Iconography
 
 Lucide React only. No emoji as UI icons.
+
+## Property photography
+
+Local files live in `public/images/via-marconi/`. The UI loads the WebP copies through `src/lib/property-media.ts`. Room photos are labeled as a room-type preview, not as a specific numbered apartment. The illustrative laundry file is stored and not displayed.
+
+Management uses a 140×88 identity photo and room thumbnails in drawers. Applicant and resident galleries keep the photograph’s aspect ratio inside a capped frame so the main action stays on screen.
 
 ## Language UI
 
