@@ -1,0 +1,41 @@
+---
+description: Residence OS frontend-only prototype rules for Via Marconi Ravenna
+alwaysApply: true
+---
+
+# Residence OS Prototype Rules
+
+This repository is a **frontend-only interactive prototype** of Residence OS for Via Marconi — A Student Place (Ravenna), operated by Ravimm S.p.A.
+
+## Before any implementation
+
+1. Read `docs/PROTOTYPE.md`, `docs/DESIGN.md`, `docs/DEMO_DATA.md`, `docs/PROGRESS.md`.
+2. Inspect existing `src/` code.
+3. Reuse shared store, components, layouts, and i18n.
+4. After finishing work, update `docs/PROGRESS.md`.
+
+## Never build
+
+- Backend services, APIs that persist server-side, databases
+- Supabase or similar BaaS
+- Real authentication
+- Real AI agents / LLM integrations
+- Real external integrations (email, payments, access control, PMS)
+- Production infrastructure or multi-tenant backends
+
+## Always do
+
+- Use realistic mock data and the shared Zustand store (`src/store`)
+- Persist client state with Zustand `persist` + localStorage
+- Derive dashboard metrics from store records
+- Keep Italian as default language; support English switch
+- Preserve design system: Linear/Attio/Front/Mews-inspired management UI; mobile-first portals
+- Keep apartments = 18, rooms = 36, beds = 44 (28 single + 8 twin)
+
+## Design avoidances
+
+No purple gradients, glassmorphism, emoji icons, huge headings, excessive whitespace, decorative illustrations, or generic AI dashboard aesthetics.
+
+## Routes
+
+`/`, `/manage`, `/applicant`, `/resident` + floating demo role switcher with reset demo data.

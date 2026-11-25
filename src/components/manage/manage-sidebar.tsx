@@ -1,0 +1,167 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BedDouble,
+  Bell,
+  ClipboardList,
+  FileText,
+  Home,
+  Inbox,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plug,
+  Receipt,
+  Settings,
+  Users,
+  Wrench,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useResidenceStore } from "@/store/use-residence-store";
+import { cn } from "@/lib/utils";
+
+const nav = [
+  { href: "/manage", labelIt: "Panoramica", labelEn: "Overview", icon: Home },
+  { href: "/manage/inbox", labelIt: "Inbox", labelEn: "Inbox", icon: Inbox },
+  {
+    href: "/manage/applications",
+    labelIt: "Candidature",
+    labelEn: "Applications",
+    icon: ClipboardList,
+  },
+  {
+    href: "/manage/occupancy",
+    labelIt: "Occupazione",
+    labelEn: "Occupancy",
+    icon: BedDouble,
+  },
+  {
+    href: "/manage/residents",
+    labelIt: "Residenti",
+    labelEn: "Residents",
+    icon: Users,
+  },
+  {
+    href: "/manage/contracts",
+    labelIt: "Contratti & Documenti",
+    labelEn: "Contracts & Documents",
+    icon: FileText,
+  },
+  {
+    href: "/manage/payments",
+    labelIt: "Pagamenti",
+    labelEn: "Payments",
+    icon: Receipt,
+  },
+  {
+    href: "/manage/operations",
+    labelIt: "Operazioni",
+    labelEn: "Operations",
+    icon: Wrench,
+  },
+  {
+    href: "/manage/announcements",
+    labelIt: "Avvisi",
+    labelEn: "Announcements",
+    icon: Bell,
+  },
+  {
+    href: "/manage/integrations",
+    labelIt: "Integrazioni",
+    labelEn: "Integrations",
+    icon: Plug,
+  },
+  {
+    href: "/manage/settings",
+    labelIt: "Impostazioni",
+    labelEn: "Settings",
+    icon: Settings,
+  },
+];
+
+export function ManageSidebar() {
+  const pathname = usePathname();
+  const locale = useResidenceStore((s) => s.locale);
+  const property = useResidenceStore((s) => s.property);
+  const collapsed = useResidenceStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useResidenceStore((s) => s.setSidebarCollapsed);
+  const unread = useResidenceStore((s) =>
+    s.conversations.reduce((sum, c) => sum + c.unreadCount, 0),
+  );
+
+  return (
+    <aside
+      className={cn(
+        "hidden h-full shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] md:flex",
+        collapsed ? "w-[64px]" : "w-56",
+      )}
+    >
+      <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-3">
+        {!collapsed ? (
+          <div className="min-w-0">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--accent)]">
+              Residence OS
+            </div>
+            <div className="truncate text-sm font-semibold">{property.shortName}</div>
+          </div>
+        ) : (
+          <div className="mx-auto h-7 w-7 rounded-md bg-[var(--accent-soft)] text-center text-xs font-bold leading-7 text-[var(--accent)]">
+            VM
+          </div>
+        )}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="shrink-0"
+          onClick={() => setSidebarCollapsed(!collapsed)}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+
+      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+        {nav.map(({ href, labelIt, labelEn, icon: Icon }) => {
+          const active =
+            href === "/manage" ? pathname === "/manage" : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              title={locale === "it" ? labelIt : labelEn}
+              className={cn(
+                "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]",
+                active && "bg-[var(--accent-soft)] text-[var(--accent)]",
+                collapsed && "justify-center px-0",
+              )}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {!collapsed ? (
+                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <span className="truncate">{locale === "it" ? labelIt : labelEn}</span>
+                  {href === "/manage/inbox" && unread > 0 ? (
+                    <span className="rounded-md bg-[var(--accent)] px-1.5 text-[10px] font-medium text-white">
+                      {unread}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {!collapsed ? (
+        <div className="border-t border-[var(--border)] p-3 text-[11px] text-[var(--muted)]">
+          {property.operator}
+          <br />
+          {property.secretariat.days} · {property.secretariat.hours}
+        </div>
+      ) : null}
+    </aside>
+  );
+}

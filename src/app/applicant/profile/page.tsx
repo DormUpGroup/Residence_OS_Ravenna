@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useActiveApplicant } from "@/hooks/use-active-applicant";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { applicationStatusLabel } from "@/lib/selectors";
+import { useResidenceStore } from "@/store/use-residence-store";
+
+export default function ApplicantProfilePage() {
+  const { locale, applicant, application, linkedResident } = useActiveApplicant();
+  const setRole = useResidenceStore((s) => s.setRole);
+  const setActiveResidentId = useResidenceStore((s) => s.setActiveResidentId);
+  const t = getDictionary(locale);
+
+  if (!applicant) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t.applicant.profileTitle}</CardTitle>
+          <CardDescription>{t.applicant.noApplication}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <section className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">
+          {t.applicant.profileTitle}
+        </h1>
+        <p className="text-sm text-[var(--muted)]">{t.applicant.demoPersona}</p>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {applicant.firstName} {applicant.lastName}
+          </CardTitle>
+          <CardDescription>
+            {application
+              ? applicationStatusLabel(application.status, locale)
+              : t.applicant.noApplication}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="flex justify-between gap-3">
+            <span className="text-[var(--muted)]">{t.applicant.email}</span>
+            <span className="text-right font-medium">{applicant.email}</span>
+          </div>
+          <div className="flex justify-between gap-3">
+            <span className="text-[var(--muted)]">{t.applicant.phone}</span>
+            <span className="font-medium">{applicant.phone}</span>
+          </div>
+          <div className="flex justify-between gap-3">
+            <span className="text-[var(--muted)]">{t.applicant.nationality}</span>
+            <span className="font-medium">{applicant.nationality}</span>
+          </div>
+          {applicant.university ? (
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">{t.applicant.university}</span>
+              <span className="text-right font-medium">{applicant.university}</span>
+            </div>
+          ) : null}
+          <div className="flex justify-between gap-3">
+            <span className="text-[var(--muted)]">{t.applicant.roomType}</span>
+            <span className="font-medium capitalize">
+              {applicant.preferredRoomType === "single"
+                ? t.applicant.single
+                : t.applicant.twin}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {locale === "it" ? "Transizione a residente" : "Resident transition"}
+          </CardTitle>
+          <CardDescription>{t.applicant.residentReady}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {linkedResident || application?.status === "checked_in" ? (
+            <Button asChild className="min-h-11 w-full">
+              <Link
+                href="/resident"
+                onClick={() => {
+                  if (linkedResident) setActiveResidentId(linkedResident.id);
+                  setRole("resident");
+                }}
+              >
+                {t.applicant.openResident}
+              </Link>
+            </Button>
+          ) : (
+            <p className="text-sm text-[var(--muted)]">
+              {locale === "it"
+                ? "Dopo il check-in simulato dalla gestione, questo profilo diventa l'account residente collegato — senza duplicati."
+                : "After simulated check-in by management, this profile becomes the linked resident account — no duplicates."}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,112 @@
+"use client";
+
+import { FileText, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useActiveApplicant } from "@/hooks/use-active-applicant";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import type { DocumentRequirementKey } from "@/lib/types";
+import { useResidenceStore } from "@/store/use-residence-store";
+
+function statusVariant(
+  status: "required" | "submitted" | "under_review" | "approved" | "rejected",
+) {
+  if (status === "approved") return "default" as const;
+  if (status === "rejected") return "danger" as const;
+  if (status === "under_review" || status === "submitted") return "warning" as const;
+  return "secondary" as const;
+}
+
+export default function ApplicantDocumentsPage() {
+  const { locale, applicant, checklist } = useActiveApplicant();
+  const uploadApplicantDocument = useResidenceStore((s) => s.uploadApplicantDocument);
+  const t = getDictionary(locale);
+
+  function upload(key: DocumentRequirementKey, label: string) {
+    if (!applicant) return;
+    const fileName = `${key}-${applicant.lastName.toLowerCase()}-demo.pdf`;
+    const ok = uploadApplicantDocument({
+      applicantId: applicant.id,
+      requirementKey: key,
+      fileName,
+    });
+    toast.success(
+      ok
+        ? locale === "it"
+          ? `Caricato: ${fileName}`
+          : `Uploaded: ${fileName}`
+        : locale === "it"
+          ? "Upload non riuscito"
+          : "Upload failed",
+    );
+    void label;
+  }
+
+  return (
+    <div className="space-y-4">
+      <section className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">
+          {t.applicant.documentsTitle}
+        </h1>
+        <p className="text-sm text-[var(--muted)]">{t.applicant.documentsHint}</p>
+      </section>
+
+      <div className="space-y-3">
+        {checklist.map(({ requirement, document, status }) => {
+          const title =
+            locale === "it" ? requirement.title.it : requirement.title.en;
+          return (
+            <Card key={requirement.key}>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <CardTitle className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-[var(--accent)]" />
+                      {title}
+                    </CardTitle>
+                    {document?.fileName ? (
+                      <CardDescription>{document.fileName}</CardDescription>
+                    ) : (
+                      <CardDescription>
+                        {locale === "it"
+                          ? "Nessun file demo ancora"
+                          : "No demo file yet"}
+                      </CardDescription>
+                    )}
+                  </div>
+                  <Badge variant={statusVariant(status)}>
+                    {t.applicant.docStatus[status]}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {document?.previewBody ? (
+                  <p className="rounded-md bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
+                    {document.previewBody}
+                  </p>
+                ) : null}
+                {document?.notes && status === "rejected" ? (
+                  <p className="text-xs text-[var(--danger)]">{document.notes}</p>
+                ) : null}
+                {status !== "approved" ? (
+                  <Button
+                    className="min-h-11 w-full"
+                    variant={status === "required" ? "default" : "outline"}
+                    onClick={() => upload(requirement.key, title)}
+                  >
+                    <Upload className="h-4 w-4" />
+                    {status === "required"
+                      ? t.applicant.uploadDemo
+                      : t.applicant.replaceDemo}
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

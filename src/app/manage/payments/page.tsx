@@ -1,0 +1,295 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { format, parseISO } from "date-fns";
+import { enUS, it } from "date-fns/locale";
+import { CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/manage/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { selectOverviewMetrics } from "@/lib/selectors";
+import type { Locale, Payment, PaymentStatus, PaymentType, ResidenceState } from "@/lib/types";
+import { cn, formatEuro } from "@/lib/utils";
+import { useResidenceStore } from "@/store/use-residence-store";
+
+const selectClass =
+  "flex h-9 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+
+function t(locale: Locale, itText: string, enText: string) {
+  return locale === "it" ? itText : enText;
+}
+
+function payerLabel(state: ResidenceState, payment: Payment) {
+  if (payment.residentId) {
+    const r = state.residents.find((x) => x.id === payment.residentId);
+    if (r) return `${r.firstName} ${r.lastName}`;
+  }
+  if (payment.applicantId) {
+    const a = state.applicants.find((x) => x.id === payment.applicantId);
+    if (a) return `${a.firstName} ${a.lastName}`;
+  }
+  return "—";
+}
+
+function typeLabel(locale: Locale, type: PaymentType) {
+  const map: Record<PaymentType, { it: string; en: string }> = {
+    rent: { it: "Affitto", en: "Rent" },
+    deposit: { it: "Deposito", en: "Deposit" },
+    laundry: { it: "Lavanderia", en: "Laundry" },
+    other: { it: "Altro", en: "Other" },
+  };
+  return map[type][locale];
+}
+
+export default function ManagePaymentsPage() {
+  const locale = useResidenceStore((s) => s.locale);
+  const state = useResidenceStore();
+  const verifyPayment = useResidenceStore((s) => s.verifyPayment);
+
+  const [statusFilter, setStatusFilter] = useState<PaymentStatus | "all">("all");
+  const [typeFilter, setTypeFilter] = useState<PaymentType | "all">("all");
+
+  const dateLocale = locale === "it" ? it : enUS;
+  const metrics = selectOverviewMetrics(state);
+
+  const depositsPending = useMemo(
+    () =>
+      state.payments.filter(
+        (p) => p.type === "deposit" && (p.status === "pending" || p.status === "proof_submitted"),
+      ),
+    [state.payments],
+  );
+
+  const dueSoon = useMemo(
+    () =>
+      state.payments.filter(
+        (p) =>
+          p.status === "pending" &&
+          p.type === "rent" &&
+          parseISO(p.dueDate) >= parseISO("2025-11-25") &&
+          parseISO(p.dueDate) <= parseISO("2025-12-10"),
+      ),
+    [state.payments],
+  );
+
+  const overdue = useMemo(
+    () => state.payments.filter((p) => p.status === "overdue"),
+    [state.payments],
+  );
+
+  const outstanding = useMemo(
+    () =>
+      state.payments.filter((p) =>
+        ["pending", "overdue", "proof_submitted"].includes(p.status),
+      ),
+    [state.payments],
+  );
+
+  const outstandingAmount = outstanding.reduce((sum, p) => sum + p.amount, 0);
+
+  const filtered = useMemo(() => {
+    return [...state.payments]
+      .filter((p) => (statusFilter === "all" ? true : p.status === statusFilter))
+      .filter((p) => (typeFilter === "all" ? true : p.type === typeFilter))
+      .sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
+  }, [state.payments, statusFilter, typeFilter]);
+
+  const handleVerify = (id: string) => {
+    verifyPayment(id, locale === "it" ? "Marianna" : "Marianna");
+    toast.success(
+      t(locale, "Bonifico verificato e registrato.", "Bank transfer verified and recorded."),
+    );
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={t(locale, "Pagamenti", "Payments")}
+        description={t(
+          locale,
+          "Affitti attesi dagli contratti attivi, depositi e storico — verifica manuale bonifici (demo).",
+          "Rent expected from active contracts, deposits, and history — manual transfer verification (demo).",
+        )}
+        crumbs={[
+          { label: "Residence OS", href: "/" },
+          { label: t(locale, "Gestione", "Manage"), href: "/manage" },
+          { label: t(locale, "Pagamenti", "Payments") },
+        ]}
+      />
+
+      <div className="space-y-4 p-4 md:p-6">
+        <section className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <Card>
+            <CardHeader className="pb-1">
+              <CardTitle className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+                {t(locale, "Affitto mensile atteso", "Monthly rent expected")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <AmountDisplay value={formatEuro(metrics.monthRentExpected, locale)} />
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                {t(locale, "Da contratti attivi", "From active contracts")}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-1">
+              <CardTitle className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+                {t(locale, "Depositi in attesa", "Deposits pending")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-semibold tabular-nums">{depositsPending.length}</p>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                {formatEuro(
+                  depositsPending.reduce((s, p) => s + p.amount, 0),
+                  locale,
+                )}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-1">
+              <CardTitle className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+                {t(locale, "In scadenza / scaduti", "Due / overdue")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-semibold tabular-nums">
+                {dueSoon.length} / {overdue.length}
+              </p>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                {t(locale, "Affitti nov–dic", "Rent Nov–Dec")}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-1">
+              <CardTitle className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+                {t(locale, "Saldo da incassare", "Outstanding")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-semibold tabular-nums">{outstanding.length}</p>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                {formatEuro(outstandingAmount, locale)}
+              </p>
+            </CardContent>
+          </Card>
+        </section>
+
+        <Card>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle>{t(locale, "Storico pagamenti", "Payment history")}</CardTitle>
+            <div className="flex flex-wrap gap-2">
+              <select
+                className={selectClass}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as PaymentStatus | "all")}
+                aria-label={t(locale, "Filtra stato", "Filter status")}
+              >
+                <option value="all">{t(locale, "Tutti gli stati", "All statuses")}</option>
+                <option value="pending">pending</option>
+                <option value="paid">paid</option>
+                <option value="overdue">overdue</option>
+                <option value="proof_submitted">proof_submitted</option>
+                <option value="cancelled">cancelled</option>
+              </select>
+              <select
+                className={selectClass}
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as PaymentType | "all")}
+                aria-label={t(locale, "Filtra tipo", "Filter type")}
+              >
+                <option value="all">{t(locale, "Tutti i tipi", "All types")}</option>
+                <option value="rent">{typeLabel(locale, "rent")}</option>
+                <option value="deposit">{typeLabel(locale, "deposit")}</option>
+                <option value="laundry">{typeLabel(locale, "laundry")}</option>
+                <option value="other">{typeLabel(locale, "other")}</option>
+              </select>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[11px] uppercase tracking-wide text-[var(--muted)]">
+                  <th className="px-4 py-2 font-medium">{t(locale, "Soggetto", "Payer")}</th>
+                  <th className="px-4 py-2 font-medium">{t(locale, "Tipo", "Type")}</th>
+                  <th className="px-4 py-2 font-medium">{t(locale, "Importo", "Amount")}</th>
+                  <th className="px-4 py-2 font-medium">{t(locale, "Scadenza", "Due")}</th>
+                  <th className="px-4 py-2 font-medium">{t(locale, "Stato", "Status")}</th>
+                  <th className="px-4 py-2 font-medium">{t(locale, "Riferimento", "Reference")}</th>
+                  <th className="px-4 py-2 font-medium" />
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((payment) => {
+                  const canVerify = ["pending", "overdue", "proof_submitted"].includes(
+                    payment.status,
+                  );
+                  return (
+                    <tr
+                      key={payment.id}
+                      className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--surface-muted)]/50"
+                    >
+                      <td className="px-4 py-2.5">{payerLabel(state, payment)}</td>
+                      <td className="px-4 py-2.5">{typeLabel(locale, payment.type)}</td>
+                      <td className="px-4 py-2.5 tabular-nums">
+                        {formatEuro(payment.amount, locale)}
+                      </td>
+                      <td className="px-4 py-2.5 text-[var(--muted)]">
+                        {format(parseISO(payment.dueDate), "d MMM yyyy", { locale: dateLocale })}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge value={payment.status} />
+                      </td>
+                      <td className="max-w-[140px] truncate px-4 py-2.5 text-xs text-[var(--muted)]">
+                        {payment.reference ?? payment.method ?? "—"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        {canVerify ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1"
+                            onClick={() => handleVerify(payment.id)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {t(locale, "Verifica", "Verify")}
+                          </Button>
+                        ) : payment.verifiedBy ? (
+                          <span className="text-[11px] text-[var(--muted)]">
+                            {payment.verifiedBy}
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filtered.length === 0 ? (
+              <p className="p-4 text-sm text-[var(--muted)]">
+                {t(locale, "Nessun pagamento per i filtri selezionati.", "No payments match the filters.")}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <p className="text-xs text-[var(--muted)]">
+          {t(
+            locale,
+            "Prototipo: nessun collegamento bancario reale. La verifica aggiorna solo lo stato demo condiviso.",
+            "Prototype: no real banking connection. Verification only updates shared demo state.",
+          )}
+        </p>
+      </div>
+    </>
+  );
+}
+
+function AmountDisplay({ value }: { value: string }) {
+  return <p className={cn("text-xl font-semibold tabular-nums")}>{value}</p>;
+}

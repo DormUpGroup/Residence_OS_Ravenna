@@ -1,0 +1,719 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { format, parseISO } from "date-fns";
+import { enUS, it } from "date-fns/locale";
+import { Kanban, LayoutList, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/manage/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Drawer } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Tabs } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import type {
+  Locale,
+  MaintenanceRequest,
+  MaintenanceStatus,
+  Task,
+  TaskCategory,
+  TaskPriority,
+  TaskStatus,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { useResidenceStore } from "@/store/use-residence-store";
+
+const selectClass =
+  "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+
+const TASK_CATEGORIES: TaskCategory[] = [
+  "check_in",
+  "check_out",
+  "maintenance",
+  "cleaning",
+  "document_review",
+  "payment_follow_up",
+  "contract_renewal",
+];
+
+const TASK_COLUMNS: TaskStatus[] = ["todo", "doing", "done"];
+const ASSIGNEES = ["Alberto", "Marianna", "Cleaning team"] as const;
+
+function t(locale: Locale, itText: string, enText: string) {
+  return locale === "it" ? itText : enText;
+}
+
+function categoryLabel(locale: Locale, cat: TaskCategory) {
+  const map: Record<TaskCategory, { it: string; en: string }> = {
+    check_in: { it: "Check-in", en: "Check-in" },
+    check_out: { it: "Check-out", en: "Check-out" },
+    maintenance: { it: "Manutenzione", en: "Maintenance" },
+    cleaning: { it: "Pulizia", en: "Cleaning" },
+    document_review: { it: "Documenti", en: "Documents" },
+    payment_follow_up: { it: "Pagamenti", en: "Payments" },
+    contract_renewal: { it: "Rinnovo contratto", en: "Contract renewal" },
+    other: { it: "Altro", en: "Other" },
+  };
+  return map[cat][locale];
+}
+
+function TaskCard({
+  task,
+  locale,
+  onSelect,
+}: {
+  task: Task;
+  locale: Locale;
+  onSelect: (id: string) => void;
+}) {
+  const dateLocale = locale === "it" ? it : enUS;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(task.id)}
+      className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition-colors hover:border-[var(--accent)]"
+    >
+      <div className="text-sm font-medium">{task.title}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
+        <span>{categoryLabel(locale, task.category)}</span>
+        {task.dueDate ? (
+          <>
+            <span>·</span>
+            <span>{format(parseISO(task.dueDate), "d MMM", { locale: dateLocale })}</span>
+          </>
+        ) : null}
+        <StatusBadge value={task.priority} />
+      </div>
+      <div className="mt-1 text-[11px] text-[var(--muted)]">{task.assignee}</div>
+    </button>
+  );
+}
+
+function CreateTaskForm({
+  locale,
+  onClose,
+}: {
+  locale: Locale;
+  onClose: () => void;
+}) {
+  const createTask = useResidenceStore((s) => s.createTask);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<TaskCategory>("document_review");
+  const [assignee, setAssignee] = useState<string>("Marianna");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [dueDate, setDueDate] = useState("");
+  const [withChecklist, setWithChecklist] = useState(false);
+
+  const submit = () => {
+    if (!title.trim()) {
+      toast.error(t(locale, "Titolo obbligatorio.", "Title is required."));
+      return;
+    }
+    createTask({
+      title: title.trim(),
+      description: description.trim() || undefined,
+      category,
+      assignee,
+      priority,
+      dueDate: dueDate || undefined,
+      withCheckInChecklist: category === "check_in" ? withChecklist || true : withChecklist,
+    });
+    toast.success(t(locale, "Attività creata.", "Task created."));
+    onClose();
+  };
+
+  return (
+    <div className="space-y-3">
+      <Field label={t(locale, "Titolo", "Title")}>
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label={t(locale, "Descrizione", "Description")}>
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+      </Field>
+      <Field label={t(locale, "Categoria", "Category")}>
+        <select
+          className={selectClass}
+          value={category}
+          onChange={(e) => {
+            const c = e.target.value as TaskCategory;
+            setCategory(c);
+            if (c === "check_in") setWithChecklist(true);
+          }}
+        >
+          {TASK_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {categoryLabel(locale, c)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t(locale, "Assegnatario", "Assignee")}>
+          <select
+            className={selectClass}
+            value={assignee}
+            onChange={(e) => setAssignee(e.target.value)}
+          >
+            {ASSIGNEES.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t(locale, "Priorità", "Priority")}>
+          <select
+            className={selectClass}
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as TaskPriority)}
+          >
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+          </select>
+        </Field>
+      </div>
+      <Field label={t(locale, "Scadenza", "Due date")}>
+        <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+      </Field>
+      {category === "check_in" ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={withChecklist}
+            onChange={(e) => setWithChecklist(e.target.checked)}
+            className="rounded border-[var(--border)]"
+          />
+          {t(locale, "Checklist check-in standard", "Standard check-in checklist")}
+        </label>
+      ) : (
+        <label className="flex items-center gap-2 text-sm text-[var(--muted)]">
+          <input
+            type="checkbox"
+            checked={withChecklist}
+            onChange={(e) => setWithChecklist(e.target.checked)}
+            className="rounded border-[var(--border)]"
+          />
+          {t(locale, "Aggiungi checklist check-in (opzionale)", "Add check-in checklist (optional)")}
+        </label>
+      )}
+      <Button className="w-full" onClick={submit}>
+        {t(locale, "Crea attività", "Create task")}
+      </Button>
+    </div>
+  );
+}
+
+function TaskDetailDrawer({
+  taskId,
+  locale,
+  onClose,
+}: {
+  taskId: string;
+  locale: Locale;
+  onClose: () => void;
+}) {
+  const task = useResidenceStore((s) => s.tasks.find((x) => x.id === taskId));
+  const updateTask = useResidenceStore((s) => s.updateTask);
+  const toggleChecklistItem = useResidenceStore((s) => s.toggleChecklistItem);
+  const addTaskComment = useResidenceStore((s) => s.addTaskComment);
+  const [comment, setComment] = useState("");
+  const dateLocale = locale === "it" ? it : enUS;
+
+  if (!task) return null;
+
+  const postComment = () => {
+    if (!comment.trim()) return;
+    addTaskComment(task.id, "Alberto", comment.trim());
+    setComment("");
+    toast.success(t(locale, "Commento aggiunto.", "Comment added."));
+  };
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={task.title}
+      description={categoryLabel(locale, task.category)}
+      widthClass="w-full max-w-lg"
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t(locale, "Stato", "Status")}>
+            <select
+              className={selectClass}
+              value={task.status}
+              onChange={(e) =>
+                updateTask(task.id, { status: e.target.value as TaskStatus })
+              }
+            >
+              {TASK_COLUMNS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t(locale, "Priorità", "Priority")}>
+            <select
+              className={selectClass}
+              value={task.priority}
+              onChange={(e) =>
+                updateTask(task.id, { priority: e.target.value as TaskPriority })
+              }
+            >
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+            </select>
+          </Field>
+          <Field label={t(locale, "Assegnatario", "Assignee")} className="col-span-2">
+            <select
+              className={selectClass}
+              value={task.assignee}
+              onChange={(e) => updateTask(task.id, { assignee: e.target.value })}
+            >
+              {ASSIGNEES.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        {task.description ? (
+          <p className="text-sm text-[var(--muted)]">{task.description}</p>
+        ) : null}
+
+        {task.checklist.length > 0 ? (
+          <div>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+              {task.category === "check_in"
+                ? t(locale, "Checklist check-in", "Check-in checklist")
+                : t(locale, "Checklist", "Checklist")}
+            </h3>
+            <ul className="space-y-1.5">
+              {task.checklist.map((item) => (
+                <li key={item.id}>
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-[var(--border)] px-2 py-1.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      onChange={() => toggleChecklistItem(task.id, item.id)}
+                      className="mt-0.5"
+                    />
+                    <span className={cn(item.done && "text-[var(--muted)] line-through")}>
+                      {item.label}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+            {t(locale, "Commenti", "Comments")}
+          </h3>
+          <div className="max-h-40 space-y-2 overflow-y-auto">
+            {task.comments.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">
+                {t(locale, "Nessun commento.", "No comments yet.")}
+              </p>
+            ) : (
+              task.comments.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-md bg-[var(--surface-muted)]/50 px-2 py-1.5 text-xs"
+                >
+                  <div className="font-medium text-[var(--foreground)]">{c.author}</div>
+                  <CommentMeta date={c.createdAt} locale={locale} dateLocale={dateLocale} />
+                  <p className="mt-0.5">{c.body}</p>
+                </div>
+              ))
+            )}
+          </div>
+          <CommentInput
+            locale={locale}
+            value={comment}
+            onChange={setComment}
+            onPost={postComment}
+          />
+        </div>
+      </div>
+    </Drawer>
+  );
+}
+
+function MaintenancePanel({ locale }: { locale: Locale }) {
+  const maintenanceRequests = useResidenceStore((s) => s.maintenanceRequests);
+  const residents = useResidenceStore((s) => s.residents);
+  const updateMaintenance = useResidenceStore((s) => s.updateMaintenance);
+  const dateLocale = locale === "it" ? it : enUS;
+
+  const open = useMemo(
+    () =>
+      [...maintenanceRequests]
+        .filter((m) => m.status !== "closed" && m.status !== "resolved")
+        .sort((a, b) => parseISO(b.updatedAt).getTime() - parseISO(a.updatedAt).getTime()),
+    [maintenanceRequests],
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t(locale, "Richieste residenti", "Resident requests")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {open.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">
+            {t(locale, "Nessuna richiesta aperta.", "No open requests.")}
+          </p>
+        ) : (
+          open.map((req) => (
+            <MaintenanceRow
+              key={req.id}
+              req={req}
+              locale={locale}
+              dateLocale={dateLocale}
+              residentName={
+                req.residentId
+                  ? residents.find((r) => r.id === req.residentId)?.firstName
+                  : undefined
+              }
+              onUpdate={(patch) => {
+                updateMaintenance(req.id, patch);
+                toast.success(t(locale, "Richiesta aggiornata.", "Request updated."));
+              }}
+            />
+          ))
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function MaintenanceRow({
+  req,
+  locale,
+  dateLocale,
+  residentName,
+  onUpdate,
+}: {
+  req: MaintenanceRequest;
+  locale: Locale;
+  dateLocale: typeof it;
+  residentName?: string;
+  onUpdate: (
+    patch: Partial<
+      Pick<MaintenanceRequest, "status" | "priority" | "assignedTo" | "resolutionConfirmedByResident">
+    >,
+  ) => void;
+}) {
+  const labels = getDictionary(locale);
+  const priorityLabel: Record<MaintenanceRequest["priority"], string> = {
+    low: locale === "it" ? "Bassa" : "Low",
+    medium: locale === "it" ? "Media" : "Medium",
+    high: locale === "it" ? "Alta" : "High",
+    urgent: locale === "it" ? "Urgente" : "Urgent",
+  };
+  const statuses: MaintenanceStatus[] = [
+    "submitted",
+    "under_review",
+    "assigned",
+    "in_progress",
+    "resolved",
+    "closed",
+  ];
+
+  return (
+    <div className="rounded-lg border border-[var(--border)] p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="text-sm font-medium">{req.title}</div>
+          <div className="mt-0.5 text-xs text-[var(--muted)]">
+            {residentName ? `${residentName} · ` : ""}
+            {format(parseISO(req.updatedAt), "d MMM yyyy", { locale: dateLocale })}
+          </div>
+        </div>
+        <StatusBadge value={req.status} />
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">{req.description}</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <select
+          className={selectClass}
+          value={req.status}
+          onChange={(e) => onUpdate({ status: e.target.value as MaintenanceStatus })}
+        >
+          {statuses.map((s) => (
+            <option key={s} value={s}>
+              {labels.maintenanceStatus[s]}
+            </option>
+          ))}
+        </select>
+        <select
+          className={selectClass}
+          value={req.priority}
+          onChange={(e) =>
+            onUpdate({ priority: e.target.value as MaintenanceRequest["priority"] })
+          }
+        >
+          {(Object.keys(priorityLabel) as Array<MaintenanceRequest["priority"]>).map((key) => (
+            <option key={key} value={key}>
+              {priorityLabel[key]}
+            </option>
+          ))}
+        </select>
+        <select
+          className={selectClass}
+          value={req.assignedTo ?? ""}
+          onChange={(e) => onUpdate({ assignedTo: e.target.value || undefined })}
+        >
+          <option value="">—</option>
+          {ASSIGNEES.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+export default function ManageOperationsPage() {
+  const locale = useResidenceStore((s) => s.locale);
+  const tasks = useResidenceStore((s) => s.tasks);
+
+  const [section, setSection] = useState<"tasks" | "maintenance">("tasks");
+  const [view, setView] = useState<"board" | "list">("board");
+  const [categoryFilter, setCategoryFilter] = useState<TaskCategory | "all">("all");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((tsk) =>
+      categoryFilter === "all" ? true : tsk.category === categoryFilter,
+    );
+  }, [tasks, categoryFilter]);
+
+  return (
+    <>
+      <PageHeader
+        title={t(locale, "Operazioni", "Operations")}
+        description={t(
+          locale,
+          "Attività interne e richieste manutenzione — store condiviso demo.",
+          "Internal tasks and maintenance requests — shared demo store.",
+        )}
+        crumbs={[
+          { label: "Residence OS", href: "/" },
+          { label: t(locale, "Gestione", "Manage"), href: "/manage" },
+          { label: t(locale, "Operazioni", "Operations") },
+        ]}
+        actions={
+          section === "tasks" ? (
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setView(view === "board" ? "list" : "board")}>
+                {view === "board" ? (
+                  <LayoutList className="mr-1 h-3.5 w-3.5" />
+                ) : (
+                  <Kanban className="mr-1 h-3.5 w-3.5" />
+                )}
+                {view === "board"
+                  ? t(locale, "Lista", "List")
+                  : t(locale, "Board", "Board")}
+              </Button>
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                {t(locale, "Nuova attività", "New task")}
+              </Button>
+            </div>
+          ) : null
+        }
+      />
+
+      <div className="space-y-4 p-4 md:p-6">
+        <Tabs
+          tabs={[
+            { id: "tasks", label: t(locale, "Attività", "Tasks") },
+            { id: "maintenance", label: t(locale, "Manutenzione", "Maintenance") },
+          ]}
+          value={section}
+          onChange={(id) => setSection(id as "tasks" | "maintenance")}
+        />
+
+        {section === "tasks" ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className={cn(selectClass, "w-auto min-w-[160px]")}
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value as TaskCategory | "all")}
+              >
+                <option value="all">{t(locale, "Tutte le categorie", "All categories")}</option>
+                {TASK_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {categoryLabel(locale, c)}
+                  </option>
+                ))}
+              </select>
+              <Badge variant="outline">
+                {filteredTasks.length} {t(locale, "attività", "tasks")}
+              </Badge>
+            </div>
+
+            {view === "board" ? (
+              <div className="grid gap-3 md:grid-cols-3">
+                {TASK_COLUMNS.map((col) => {
+                  const columnTasks = filteredTasks.filter((tsk) => tsk.status === col);
+                  return (
+                    <TaskColumn key={col} title={col} count={columnTasks.length}>
+                      <div className="space-y-2">
+                        {columnTasks.map((tsk) => (
+                          <TaskCard
+                            key={tsk.id}
+                            task={tsk}
+                            locale={locale}
+                            onSelect={setSelectedTaskId}
+                          />
+                        ))}
+                      </div>
+                    </TaskColumn>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="divide-y divide-[var(--border)] p-0">
+                  {filteredTasks.map((tsk) => (
+                    <button
+                      key={tsk.id}
+                      type="button"
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--surface-muted)]/40"
+                      onClick={() => setSelectedTaskId(tsk.id)}
+                    >
+                      <div>
+                        <div className="text-sm font-medium">{tsk.title}</div>
+                        <div className="text-xs text-[var(--muted)]">
+                          {categoryLabel(locale, tsk.category)} · {tsk.assignee}
+                        </div>
+                      </div>
+                      <StatusBadge value={tsk.status} />
+                    </button>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+          </>
+        ) : (
+          <MaintenancePanel locale={locale} />
+        )}
+      </div>
+
+      <Drawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t(locale, "Nuova attività", "New task")}
+      >
+        <CreateTaskForm locale={locale} onClose={() => setCreateOpen(false)} />
+      </Drawer>
+
+      {selectedTaskId ? (
+        <TaskDetailDrawer
+          taskId={selectedTaskId}
+          locale={locale}
+          onClose={() => setSelectedTaskId(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Field({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <label className="mb-1 block text-xs text-[var(--muted)]">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function TaskColumn({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/20 p-2">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+          {title}
+        </span>
+        <Badge variant="secondary">{count}</Badge>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function CommentMeta({
+  date,
+  dateLocale,
+}: {
+  date: string;
+  locale?: Locale;
+  dateLocale: typeof it;
+}) {
+  return (
+    <span className="text-[10px] text-[var(--muted)]">
+      {format(parseISO(date), "d MMM HH:mm", { locale: dateLocale })}
+    </span>
+  );
+}
+
+function CommentInput({
+  locale,
+  value,
+  onChange,
+  onPost,
+}: {
+  locale: Locale;
+  value: string;
+  onChange: (v: string) => void;
+  onPost: () => void;
+}) {
+  return (
+    <div className="mt-2 flex gap-2">
+      <Textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={2}
+        placeholder={t(locale, "Aggiungi nota…", "Add a note…")}
+        className="min-h-0 flex-1"
+      />
+      <Button size="sm" className="shrink-0" onClick={onPost}>
+        {t(locale, "Invia", "Send")}
+      </Button>
+    </div>
+  );
+}
