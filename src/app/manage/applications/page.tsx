@@ -39,6 +39,7 @@ import {
 import type { Application, ApplicationStatus, Locale, ResidenceState } from "@/lib/types";
 import { APPLICATION_PIPELINE } from "@/lib/types";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { roomTypeLabel } from "@/lib/i18n/enum-labels";
 
 type ViewMode = "table" | "kanban";
 type DocSort = "none" | "most" | "least";
@@ -61,11 +62,6 @@ function bedLabel(state: ResidenceState, bedId?: string) {
   const apt = ctx.apartment?.code ?? "";
   const room = ctx.room?.code ?? "";
   return `${apt} · ${room} · ${ctx.bed.code}`;
-}
-
-function roomTypeLabel(locale: Locale, type: "single" | "twin") {
-  if (type === "single") return t(locale, "Singola", "Single");
-  return t(locale, "Doppia", "Twin");
 }
 
 function ApplicationCard({
@@ -365,18 +361,21 @@ function ApplicationsPageContent() {
   const docItemsById = useMemo(() => {
     const map = new Map<string, ApplicationDocItem[]>();
     for (const app of state.applications) {
-      map.set(app.id, getApplicationDocChecklist(state, app));
+      map.set(app.id, getApplicationDocChecklist(state.documents, app));
     }
     return map;
-    // `state` is the whole store object; only applications and documents feed the checklist.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.applications, state.documents]);
 
-  const missingCount = useCallback(
-    (id: string) => summarizeDocChecklist(docItemsById.get(id) ?? []).missing,
-    [docItemsById],
+  const missingById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const [id, items] of docItemsById) map.set(id, summarizeDocChecklist(items).missing);
+    return map;
+  }, [docItemsById]);
+  const missingCount = useCallback((id: string) => missingById.get(id) ?? 0, [missingById]);
+  const appsWithMissing = useMemo(
+    () => pipelineApps.filter((a) => missingCount(a.id) > 0).length,
+    [pipelineApps, missingCount],
   );
-  const appsWithMissing = pipelineApps.filter((a) => missingCount(a.id) > 0).length;
 
   const filteredApps = useMemo(
     () => (missingOnly ? pipelineApps.filter((a) => missingCount(a.id) > 0) : pipelineApps),

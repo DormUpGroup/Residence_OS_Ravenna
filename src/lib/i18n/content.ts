@@ -107,7 +107,6 @@ const PAIRS: ReadonlyArray<readonly [it: string, en: string]> = [
   ["Arrivo del residente confermato", "Resident arrival confirmed"],
 
   // Required documents
-  ["Scansione documento d'identità", "ID scan"],
   ["Prova di disponibilità economica", "Proof of funds"],
   ["Passaporto", "Passport"],
   ["Codice fiscale italiano", "Italian tax code (codice fiscale)"],
@@ -252,25 +251,20 @@ for (const [it, en] of PAIRS) {
   if (!EN_TO_IT.has(en)) EN_TO_IT.set(en, it);
 }
 
-/** Patterns for generated labels that embed an identifier. */
-const PATTERNS: ReadonlyArray<readonly [it: RegExp, en: RegExp, toIt: string, toEn: string]> = [
-  [/^Appartamento (\w+)$/, /^Apartment (\w+)$/, "Appartamento $1", "Apartment $1"],
-];
-
 export function localizeContent(locale: Locale, text: string): string {
-  const table = locale === "it" ? EN_TO_IT : IT_TO_EN;
-  const known = table.get(text);
+  const known = (locale === "it" ? EN_TO_IT : IT_TO_EN).get(text);
   if (known !== undefined) return known;
-  for (const [itRe, enRe, toIt, toEn] of PATTERNS) {
-    const re = locale === "it" ? enRe : itRe;
-    if (re.test(text)) return text.replace(re, locale === "it" ? toIt : toEn);
+  // Generated apartment labels embed a code, so they cannot sit in the pair table.
+  if (text.startsWith("Appartamento ") || text.startsWith("Apartment ")) {
+    const match = /^(?:Appartamento|Apartment) (\w+)$/.exec(text);
+    if (match) return `${locale === "it" ? "Appartamento" : "Apartment"} ${match[1]}`;
   }
   return text;
 }
 
 /**
- * Returns a copy of the record collections with every known string translated
- * to `locale`. Unchanged objects keep their reference so selectors stay stable.
+ * Recursively translates every known string inside `value` (arrays and plain objects) to
+ * `locale`. Unchanged branches keep their reference so selectors stay stable.
  */
 export function localizeValue<T>(locale: Locale, value: T): T {
   if (typeof value === "string") return localizeContent(locale, value) as T;

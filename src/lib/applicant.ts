@@ -9,7 +9,6 @@ import type {
   ResidenceState,
 } from "@/lib/types";
 import { APPLICATION_PIPELINE } from "@/lib/types";
-import { documentTypeOrder } from "@/lib/document-types";
 import { DOCUMENT_TYPES } from "@/lib/document-types";
 import { getBedContext } from "@/lib/selectors";
 
@@ -310,32 +309,31 @@ export type ApplicationDocItem = {
  * as missing again; a file awaiting review is "under review"; an approved one is "uploaded".
  */
 export function getApplicationDocChecklist(
-  state: ResidenceState,
+  documents: DocumentRecord[],
   application: Application,
 ): ApplicationDocItem[] {
-  const docs = state.documents.filter(
+  const docs = documents.filter(
     (d) =>
       d.ownerType === "applicant" &&
       d.ownerId === application.applicantId &&
       d.requirementKey,
   );
-  const keys = new Set<DocumentRequirementKey>(application.missingDocuments);
-  for (const d of docs) if (d.requirementKey) keys.add(d.requirementKey);
+  const tracked = new Set<DocumentRequirementKey>(application.missingDocuments);
+  for (const d of docs) if (d.requirementKey) tracked.add(d.requirementKey);
 
-  return [...keys]
-    .sort((a, b) => documentTypeOrder(a) - documentTypeOrder(b))
-    .map((key) => {
-      const document = docs.find((d) => d.requirementKey === key);
-      let status: DocChecklistStatus;
-      if (!document || document.reviewStatus === "rejected" || document.reviewStatus === "required") {
-        status = "missing";
-      } else if (document.reviewStatus === "approved") {
-        status = "uploaded";
-      } else {
-        status = "under_review";
-      }
-      return { key, status, document };
-    });
+  // DOCUMENT_TYPES is already in canonical order.
+  return DOCUMENT_TYPES.filter((type) => tracked.has(type.key)).map(({ key }) => {
+    const document = docs.find((d) => d.requirementKey === key);
+    let status: DocChecklistStatus;
+    if (!document || document.reviewStatus === "rejected" || document.reviewStatus === "required") {
+      status = "missing";
+    } else if (document.reviewStatus === "approved") {
+      status = "uploaded";
+    } else {
+      status = "under_review";
+    }
+    return { key, status, document };
+  });
 }
 
 export function summarizeDocChecklist(items: ApplicationDocItem[]) {

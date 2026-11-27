@@ -64,12 +64,11 @@ export default function DemoEntryPage() {
   const curve = "ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
   const ease = cn("transition-[transform,opacity]", curve, started ? "duration-[1300ms]" : "duration-500");
   const delay = (ms: number) => ({ transitionDelay: started ? `${ms}ms` : "0ms" });
-  const item = (shown: boolean) =>
-    cn(
+  const item = cn(
       "transition-[transform,opacity]",
       curve,
       started ? "duration-[700ms]" : "duration-300",
-      shown ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
+      started ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
     );
 
   return (
@@ -134,7 +133,6 @@ export default function DemoEntryPage() {
           ease,
           started && "pointer-events-none -translate-y-4 opacity-0 duration-500",
         )}
-        style={started ? undefined : delay(0)}
         inert={started}
       >
         <h1 className={cn("text-[clamp(1.05rem,2.6vw,1.75rem)] font-semibold tracking-tight", SHADOW)}>
@@ -165,14 +163,14 @@ export default function DemoEntryPage() {
         inert={!started}
       >
         <p
-          className={cn("text-xs font-medium uppercase tracking-[0.2em] text-white/90", SHADOW, item(started))}
+          className={cn("text-xs font-medium uppercase tracking-[0.2em] text-white/90", SHADOW, item)}
           style={delay(650)}
         >
           {t.demo.channels}
         </p>
         <div className="mt-4 grid w-full gap-3 md:grid-cols-3">
           {channels.map(({ href, role, icon: Icon, label }, i) => (
-            <div key={href} className={item(started)} style={delay(450 + (channels.length - 1 - i) * 80)}>
+            <div key={href} className={item} style={delay(450 + (channels.length - 1 - i) * 80)}>
               <Link
                 href={href}
                 ref={href === "/manage" ? firstChannelRef : undefined}
@@ -196,7 +194,7 @@ export default function DemoEntryPage() {
             aria-hidden
           />
           {stats.map(([value, label], i) => (
-            <div key={String(label)} className={cn("pt-6", item(started))} style={delay(250 + i * 50)}>
+            <div key={String(label)} className={cn("pt-6", item)} style={delay(250 + i * 50)}>
               <dd className={cn("text-2xl font-semibold tabular-nums", SHADOW)}>{value}</dd>
               <dt className={cn("mt-1 text-xs uppercase tracking-wide text-white/90", SHADOW)}>{label}</dt>
             </div>

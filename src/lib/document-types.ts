@@ -53,13 +53,6 @@ export const DOCUMENT_TYPES: readonly DocumentType[] = [
 ];
 
 const BY_KEY = new Map(DOCUMENT_TYPES.map((d) => [d.key, d]));
-const ORDER = new Map(DOCUMENT_TYPES.map((d, i) => [d.key, i]));
-
-export function getDocumentType(key: DocumentRequirementKey): DocumentType {
-  const type = BY_KEY.get(key);
-  if (!type) throw new Error(`Unknown document type: ${key}`);
-  return type;
-}
 
 export function documentTypeLabel(locale: Locale, key: DocumentRequirementKey): string {
   return BY_KEY.get(key)?.label[locale] ?? key;
@@ -67,9 +60,4 @@ export function documentTypeLabel(locale: Locale, key: DocumentRequirementKey): 
 
 export function documentTypeCode(key: DocumentRequirementKey): string {
   return BY_KEY.get(key)?.code ?? key;
-}
-
-/** Position in the canonical list; use to sort checklists consistently. */
-export function documentTypeOrder(key: DocumentRequirementKey): number {
-  return ORDER.get(key) ?? Number.MAX_SAFE_INTEGER;
 }

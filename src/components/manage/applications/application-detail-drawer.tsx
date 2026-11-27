@@ -29,6 +29,7 @@ import { localizeContent } from "@/lib/i18n/content";
 import { paymentTypeLabel } from "@/lib/i18n/enum-labels";
 import { DocumentChecklist } from "@/components/manage/applications/document-status";
 import { getApplicationDocChecklist, summarizeDocChecklist } from "@/lib/applicant";
+import { roomTypeLabel } from "@/lib/i18n/enum-labels";
 
 const selectClass =
   "flex h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
@@ -67,12 +68,6 @@ function bedLabel(state: ResidenceState, bedId?: string) {
   if (!ctx?.bed) return bedId;
   const apt = ctx.apartment?.code ?? "";
   return apt ? `${apt} · ${ctx.bed.code}` : ctx.bed.code;
-}
-
-function roomTypeLabel(locale: Locale, type: "single" | "twin") {
-  return type === "single"
-    ? t(locale, "Singola", "Single")
-    : t(locale, "Doppia", "Twin");
 }
 
 function initials(firstName: string, lastName: string) {
@@ -376,9 +371,7 @@ export function ApplicationDetailDrawer({
   }, [state.documents, applicant]);
 
   const docChecklist = useMemo(
-    () => (application ? getApplicationDocChecklist(state, application) : []),
-    // `state` is the whole store object; only documents and the application feed the checklist.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => (application ? getApplicationDocChecklist(state.documents, application) : []),
     [state.documents, application],
   );
   const docSummary = summarizeDocChecklist(docChecklist);

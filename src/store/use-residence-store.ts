@@ -302,8 +302,10 @@ export const useResidenceStore = create<ResidenceStore>()(
         })),
 
       resetDemoData: () => {
-        const fresh = createLocalizedSeed();
-        set({ ...fresh, ...localizeCollections(get().locale, fresh), locale: get().locale });
+        const fresh = createSeedState();
+        assertInventoryCounts(fresh);
+        const { locale } = get();
+        set({ ...fresh, ...localizeCollections(locale, fresh), locale });
       },
 
       addInternalNote: (conversationId, note) =>
