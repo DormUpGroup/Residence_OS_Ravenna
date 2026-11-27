@@ -53,12 +53,12 @@ export default function ApplicantDocumentsPage() {
         <p className="text-sm text-[var(--muted)]">{t.applicant.documentsHint}</p>
       </section>
 
-      <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-2">
         {checklist.map(({ requirement, document, status }) => {
           const title =
             locale === "it" ? requirement.title.it : requirement.title.en;
           return (
-            <Card key={requirement.key}>
+            <Card key={requirement.key} className="flex flex-col">
               <CardHeader>
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -81,7 +81,7 @@ export default function ApplicantDocumentsPage() {
                   </Badge>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="mt-auto space-y-3 pt-0">
                 {document?.previewBody ? (
                   <p className="rounded-md bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
                     {document.previewBody}

@@ -68,40 +68,6 @@ export default function ApplicantHomePage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle>{t.applicant.yourApplication}</CardTitle>
-            <Badge>{applicationStatusLabel(application.status, locale)}</Badge>
-          </div>
-          <CardDescription>
-            {applicant.firstName} {applicant.lastName}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <div className="flex justify-between gap-3">
-            <span className="text-[var(--muted)]">{t.applicant.requestedAccommodation}</span>
-            <span className="font-medium capitalize">
-              {application.preferredRoomType === "single"
-                ? t.applicant.single
-                : t.applicant.twin}
-            </span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-[var(--muted)]">{t.applicant.preferredDates}</span>
-            <span className="text-right font-medium">
-              {format(parseISO(application.preferredMoveIn), "d MMM yyyy", {
-                locale: dateLocale,
-              })}{" "}
-              →{" "}
-              {format(parseISO(application.preferredMoveOut), "d MMM yyyy", {
-                locale: dateLocale,
-              })}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle>{t.applicant.progress}</CardTitle>
         </CardHeader>
         <CardContent>
@@ -109,38 +75,74 @@ export default function ApplicantHomePage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-[var(--accent)]" />
-            <CardTitle>{t.applicant.latestMessage}</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {latest ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
-                <span className="font-medium text-[var(--foreground)]">
-                  {latest.senderName}
-                </span>
-                <span>
-                  {format(parseISO(latest.sentAt), "d MMM · HH:mm", {
-                    locale: dateLocale,
-                  })}
-                </span>
-              </div>
-              <p className="text-sm leading-relaxed text-[var(--foreground)]">
-                {latest.body}
-              </p>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/applicant/messages">{t.nav.messages}</Link>
-              </Button>
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>{t.applicant.yourApplication}</CardTitle>
+              <Badge>{applicationStatusLabel(application.status, locale)}</Badge>
             </div>
-          ) : (
-            <p className="text-sm text-[var(--muted)]">{t.applicant.noMessages}</p>
-          )}
-        </CardContent>
-      </Card>
+            <CardDescription>
+              {applicant.firstName} {applicant.lastName}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">{t.applicant.requestedAccommodation}</span>
+              <span className="font-medium capitalize">
+                {application.preferredRoomType === "single"
+                  ? t.applicant.single
+                  : t.applicant.twin}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">{t.applicant.preferredDates}</span>
+              <span className="text-right font-medium">
+                {format(parseISO(application.preferredMoveIn), "d MMM yyyy", {
+                  locale: dateLocale,
+                })}{" "}
+                →{" "}
+                {format(parseISO(application.preferredMoveOut), "d MMM yyyy", {
+                  locale: dateLocale,
+                })}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-[var(--accent)]" />
+              <CardTitle>{t.applicant.latestMessage}</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {latest ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                  <span className="font-medium text-[var(--foreground)]">
+                    {latest.senderName}
+                  </span>
+                  <span>
+                    {format(parseISO(latest.sentAt), "d MMM · HH:mm", {
+                      locale: dateLocale,
+                    })}
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-[var(--foreground)]">
+                  {latest.body}
+                </p>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/applicant/messages">{t.nav.messages}</Link>
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-[var(--muted)]">{t.applicant.noMessages}</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

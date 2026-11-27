@@ -15,6 +15,7 @@ export default function ApplicantLayout({
   return (
     <PortalShell
       variant="applicant"
+      wideRoutes={["/applicant", "/applicant/offer", "/applicant/documents", "/applicant/arrival"]}
       nav={[
         { href: "/applicant", label: t.nav.myApplication },
         { href: "/applicant/offer", label: t.nav.offer },

@@ -11,13 +11,16 @@ type PortalShellProps = {
   children: React.ReactNode;
   variant: "applicant" | "resident";
   nav: Array<{ href: string; label: string; match?: string }>;
+  /** Routes whose content uses the full desktop width; every other page keeps a narrow column. */
+  wideRoutes?: string[];
 };
 
-export function PortalShell({ children, variant, nav }: PortalShellProps) {
+export function PortalShell({ children, variant, nav, wideRoutes = [] }: PortalShellProps) {
   const locale = useResidenceStore((s) => s.locale);
   const pathname = usePathname();
   const t = getDictionary(locale);
-  const width = "max-w-3xl";
+  const width = "max-w-6xl";
+  const mainWidth = wideRoutes.includes(pathname) ? "max-w-6xl" : "max-w-3xl";
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-[var(--brand-warm)]">
@@ -63,7 +66,7 @@ export function PortalShell({ children, variant, nav }: PortalShellProps) {
           })}
         </nav>
       </header>
-      <main className={cn("mx-auto w-full flex-1 px-4 py-5 pb-28", width)}>{children}</main>
+      <main className={cn("mx-auto w-full flex-1 px-4 py-5 pb-28", mainWidth)}>{children}</main>
     </div>
   );
 }

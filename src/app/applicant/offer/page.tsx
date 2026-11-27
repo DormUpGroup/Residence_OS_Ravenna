@@ -88,94 +88,98 @@ export default function ApplicantOfferPage() {
         </p>
       </section>
 
-      <OfferVisual
-        apartmentCode={offer.apartment.code}
-        roomCode={offer.room.code}
-        roomType={offer.room.type}
-        locale={locale}
-      />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+        <div className="space-y-4">
+        <OfferVisual
+          apartmentCode={offer.apartment.code}
+          roomCode={offer.room.code}
+          roomType={offer.room.type}
+          locale={locale}
+        />
 
-      {canRespond ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button className="min-h-11 flex-1" size="lg" onClick={onAccept}>
-            {t.applicant.acceptOffer}
-          </Button>
-          <Button
-            className="min-h-11 flex-1"
-            size="lg"
-            variant="outline"
-            onClick={onDecline}
-          >
-            {t.applicant.declineOffer}
-          </Button>
+        {canRespond ? (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button className="min-h-11 flex-1" size="lg" onClick={onAccept}>
+              {t.applicant.acceptOffer}
+            </Button>
+            <Button
+              className="min-h-11 flex-1"
+              size="lg"
+              variant="outline"
+              onClick={onDecline}
+            >
+              {t.applicant.declineOffer}
+            </Button>
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="py-4 text-sm">
+              {accepted ? t.applicant.offerAccepted : t.applicant.offerDeclined}
+            </CardContent>
+          </Card>
+        )}
         </div>
-      ) : (
+        <div className="space-y-4">
         <Card>
-          <CardContent className="py-4 text-sm">
-            {accepted ? t.applicant.offerAccepted : t.applicant.offerDeclined}
+          <CardHeader>
+            <CardTitle>
+              {offer.apartment.label} · {offer.bed.code}
+            </CardTitle>
+            <CardDescription>
+              {t.applicant.apartment} {offer.apartment.code} · {t.applicant.room}{" "}
+              {offer.room.code} · {t.applicant.bed} {offer.bed.code}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">{t.applicant.monthlyRent}</span>
+              <span className="font-semibold">{formatEuro(offer.monthlyRent, locale)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">{t.applicant.deposit}</span>
+              <span className="font-semibold">{formatEuro(offer.deposit, locale)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">{t.applicant.rentalPeriod}</span>
+              <span className="text-right font-medium">
+                {format(parseISO(offer.startDate), "d MMM yyyy", { locale: dateLocale })}{" "}
+                →{" "}
+                {format(parseISO(offer.endDate), "d MMM yyyy", { locale: dateLocale })}
+              </span>
+            </div>
           </CardContent>
         </Card>
-      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {offer.apartment.label} · {offer.bed.code}
-          </CardTitle>
-          <CardDescription>
-            {t.applicant.apartment} {offer.apartment.code} · {t.applicant.room}{" "}
-            {offer.room.code} · {t.applicant.bed} {offer.bed.code}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <div className="flex justify-between gap-3">
-            <span className="text-[var(--muted)]">{t.applicant.monthlyRent}</span>
-            <span className="font-semibold">{formatEuro(offer.monthlyRent, locale)}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-[var(--muted)]">{t.applicant.deposit}</span>
-            <span className="font-semibold">{formatEuro(offer.deposit, locale)}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-[var(--muted)]">{t.applicant.rentalPeriod}</span>
-            <span className="text-right font-medium">
-              {format(parseISO(offer.startDate), "d MMM yyyy", { locale: dateLocale })}{" "}
-              →{" "}
-              {format(parseISO(offer.endDate), "d MMM yyyy", { locale: dateLocale })}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t.applicant.includedServices}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm text-[var(--foreground)]">
+              {includedServices(locale).map((item) => (
+                <li key={item} className="flex gap-2">
+                  <span className="text-[var(--accent)]">•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.applicant.includedServices}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-2 text-sm text-[var(--foreground)]">
-            {includedServices(locale).map((item) => (
-              <li key={item} className="flex gap-2">
-                <span className="text-[var(--accent)]">•</span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.applicant.offerConditions}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-2 text-sm text-[var(--muted)]">
-            {offerConditions(locale).map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-
+        <Card>
+          <CardHeader>
+            <CardTitle>{t.applicant.offerConditions}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm text-[var(--muted)]">
+              {offerConditions(locale).map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+        </div>
+      </div>
     </div>
   );
 }
