@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { stayChangeTypeLabel, statusLabel } from "@/lib/i18n/enum-labels";
 
 export default function RenewalPage() {
   const locale = useResidenceStore((s) => s.locale);
@@ -19,8 +20,8 @@ export default function RenewalPage() {
   const ctx = useResidenceStore(getActiveResidentContext);
   const t = getDictionary(locale);
   const dateLocale = locale === "it" ? it : enUS;
-  const [extensionDate, setExtensionDate] = useState("2027-01-31");
-  const [departureDate, setDepartureDate] = useState(ctx?.contract?.endDate ?? "2026-06-30");
+  const [extensionDate, setExtensionDate] = useState("2028-01-31");
+  const [departureDate, setDepartureDate] = useState(ctx?.contract?.endDate ?? "2027-06-30");
   const [note, setNote] = useState("");
 
   if (!ctx?.resident) return null;
@@ -134,7 +135,7 @@ export default function RenewalPage() {
                 className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] px-3 py-2.5 text-sm"
               >
                 <div>
-                  <div className="font-medium capitalize">{item.type}</div>
+                  <div className="font-medium">{stayChangeTypeLabel(locale, item.type)}</div>
                   <div className="text-xs text-[var(--muted)]">
                     {format(parseISO(item.proposedDate), "d MMM yyyy", { locale: dateLocale })}
                   </div>
@@ -148,7 +149,7 @@ export default function RenewalPage() {
                         : "secondary"
                   }
                 >
-                  {item.status}
+                  {statusLabel(locale, item.status)}
                 </Badge>
               </div>
             ))

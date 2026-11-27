@@ -12,6 +12,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import type { DocumentRecord } from "@/lib/types";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { documentCategoryLabel, statusLabel } from "@/lib/i18n/enum-labels";
 
 export default function DocumentsPage() {
   const locale = useResidenceStore((s) => s.locale);
@@ -28,8 +29,8 @@ export default function DocumentsPage() {
         <h1 className="text-xl font-semibold tracking-tight">{t.nav.documents}</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
           {locale === "it"
-            ? "Documenti dimostrativi — nessuna elaborazione di documenti personali reali."
-            : "Demo documents only — no real personal document processing."}
+            ? "Contratto, regolamento, verbali e quietanze."
+            : "Contract, rules, handover forms and receipts."}
         </p>
       </div>
 
@@ -51,12 +52,12 @@ export default function DocumentsPage() {
                   <div>
                     <CardTitle>{doc.title}</CardTitle>
                     <CardDescription>
-                      {doc.category} ·{" "}
+                      {documentCategoryLabel(locale, doc.category)} ·{" "}
                       {format(parseISO(doc.uploadedAt), "d MMM yyyy", { locale: dateLocale })}
                     </CardDescription>
                   </div>
                 </div>
-                <Badge variant="outline">{doc.reviewStatus}</Badge>
+                <Badge variant="outline">{statusLabel(locale, doc.reviewStatus)}</Badge>
               </CardHeader>
               <CardContent>
                 <Button size="sm" variant="outline" onClick={() => setPreview(doc)}>
@@ -73,7 +74,6 @@ export default function DocumentsPage() {
           doc={preview}
           title={t.resident.demoPreview}
           closeLabel={t.resident.closePreview}
-          demoLabel={t.common.demoOnly}
           onClose={() => setPreview(null)}
         />
       ) : null}

@@ -21,6 +21,7 @@ import type {
   DocumentRequirementKey,
   DocumentReviewStatus,
   Locale,
+  Payment,
   MaintenanceCategory,
   MaintenancePriority,
   MaintenanceRequest,
@@ -50,13 +51,16 @@ import {
   stayFromMonths,
 } from "@/lib/simulated-ai";
 import { formatEuro } from "@/lib/utils";
+import { DEMO_TODAY, demoNowIso } from "@/lib/demo-clock";
+import { localizeValue } from "@/lib/i18n/content";
+import { documentTypeLabel } from "@/lib/document-types";
 
 function uid(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function nowIso() {
-  return new Date().toISOString();
+  return demoNowIso();
 }
 
 function pushActivity(
@@ -206,6 +210,8 @@ type ResidenceActions = {
     residentId?: string;
     status?: "pending" | "confirmed";
   }) => boolean;
+  cancelReservation: (reservationId: string) => boolean;
+  setBedMaintenance: (bedId: string, blocked: boolean) => boolean;
 
   confirmDemoContract: (applicationId: string) => boolean;
   sendDocumentReminder: (applicationId: string) => boolean;
@@ -231,8 +237,43 @@ type ResidenceActions = {
 
 export type ResidenceStore = ResidenceState & ResidenceActions;
 
-const seed = createSeedState();
-assertInventoryCounts(seed);
+const LOCALIZED_COLLECTIONS = [
+  "apartments",
+  "rooms",
+  "beds",
+  "applicants",
+  "residents",
+  "applications",
+  "reservations",
+  "contracts",
+  "documents",
+  "payments",
+  "conversations",
+  "messages",
+  "maintenanceRequests",
+  "stayChangeRequests",
+  "tasks",
+  "announcements",
+  "notifications",
+  "activityLog",
+] as const;
+
+/** Translates known record content (seed text, generated labels) to `locale`. */
+function localizeCollections(locale: Locale, state: ResidenceState): Partial<ResidenceState> {
+  const out: Record<string, unknown> = {};
+  for (const key of LOCALIZED_COLLECTIONS) {
+    out[key] = localizeValue(locale, state[key]);
+  }
+  return out as Partial<ResidenceState>;
+}
+
+function createLocalizedSeed(): ResidenceState {
+  const fresh = createSeedState();
+  assertInventoryCounts(fresh);
+  return { ...fresh, ...localizeCollections(fresh.locale, fresh) };
+}
+
+const seed = createLocalizedSeed();
 
 export const useResidenceStore = create<ResidenceStore>()(
   persist(
@@ -240,7 +281,8 @@ export const useResidenceStore = create<ResidenceStore>()(
       ...seed,
 
       setRole: (role) => set({ role }),
-      setLocale: (locale) => set({ locale }),
+      setLocale: (locale) =>
+        set((state) => ({ locale, ...localizeCollections(locale, state) })),
       setActiveApplicantId: (activeApplicantId) => set({ activeApplicantId }),
       setActiveResidentId: (activeResidentId) => set({ activeResidentId }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
@@ -260,9 +302,8 @@ export const useResidenceStore = create<ResidenceStore>()(
         })),
 
       resetDemoData: () => {
-        const fresh = createSeedState();
-        assertInventoryCounts(fresh);
-        set({ ...fresh });
+        const fresh = createLocalizedSeed();
+        set({ ...fresh, ...localizeCollections(get().locale, fresh), locale: get().locale });
       },
 
       addInternalNote: (conversationId, note) =>
@@ -378,7 +419,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               preferredMoveIn: input.preferredMoveIn,
               preferredMoveOut: input.preferredMoveOut,
               notes: input.notes,
-              missingDocuments: ["ID scan"],
+              missingDocuments: ["passport"],
               timeline: [
                 {
                   id: uid("atl"),
@@ -616,7 +657,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               ? {
                   ...a,
                   status: "documents_pending" as ApplicationStatus,
-                  missingDocuments: requirements.map((r) => r.title.en),
+                  missingDocuments: requirements.map((r) => r.key),
                   timeline: [
                     ...a.timeline,
                     {
@@ -738,11 +779,11 @@ export const useResidenceStore = create<ResidenceStore>()(
         );
         const demoName =
           fileName ??
-          `${requirementKey}-${applicant.lastName.toLowerCase()}-demo.pdf`;
+          `${requirementKey}-${applicant.lastName.toLowerCase()}.pdf`;
         const preview =
           state.locale === "it"
-            ? `Anteprima dimostrativa — nessun documento reale caricato. File fittizio: ${demoName}`
-            : `Demo preview — no real identity document stored. Fictional file: ${demoName}`;
+            ? `Documento caricato: ${demoName}`
+            : `Uploaded document: ${demoName}`;
 
         set((s) => {
           const documents = existing
@@ -936,8 +977,8 @@ export const useResidenceStore = create<ResidenceStore>()(
               title: s.locale === "it" ? "Contratto confermato" : "Contract confirmed",
               body:
                 s.locale === "it"
-                  ? "La segreteria ha confermato il contratto dimostrativo."
-                  : "The secretariat confirmed the demonstration contract.",
+                  ? "La segreteria ha confermato il contratto."
+                  : "The secretariat confirmed the contract.",
               createdAt: nowIso(),
               read: false,
               href: "/applicant/arrival",
@@ -963,7 +1004,7 @@ export const useResidenceStore = create<ResidenceStore>()(
         const body = draftMissingDocumentReminder({
           locale: replyLocale,
           name: applicant.firstName,
-          documents: app.missingDocuments,
+          documents: app.missingDocuments.map((key) => documentTypeLabel(replyLocale, key)),
         });
         const existing = state.conversations.find(
           (c) =>
@@ -1286,6 +1327,19 @@ export const useResidenceStore = create<ResidenceStore>()(
         const draftContract = state.contracts.find(
           (c) => c.applicantId === applicant.id && (!c.residentId || c.status === "draft"),
         );
+        const newContractId = uid("ctr");
+        const monthlyRent = draftContract?.monthlyRent ?? room?.monthlyRent ?? 420;
+        const firstRent: Payment = {
+          id: uid("pay"),
+          residentId,
+          contractId: draftContract?.id ?? newContractId,
+          type: "rent",
+          amount: monthlyRent,
+          dueDate: app.preferredMoveIn,
+          status: "pending",
+          method: "Bonifico",
+          reference: `RENT-${app.preferredMoveIn.slice(0, 7)}-${applicant.lastName.toUpperCase().slice(0, 6)}`,
+        };
         set((s) => {
           const residents = existingResident
             ? s.residents.map((r) =>
@@ -1343,7 +1397,7 @@ export const useResidenceStore = create<ResidenceStore>()(
             : [
                 ...s.contracts,
                 {
-                  id: uid("ctr"),
+                  id: newContractId,
                   residentId,
                   applicantId: applicant.id,
                   bedId: bed.id,
@@ -1364,6 +1418,9 @@ export const useResidenceStore = create<ResidenceStore>()(
                 : b,
             ),
             contracts,
+            payments: s.payments.some((p) => p.residentId === residentId && p.type === "rent")
+              ? s.payments
+              : [...s.payments, firstRent],
             reservations: s.reservations.map((r) =>
               r.applicantId === app.applicantId
                 ? { ...r, status: "confirmed" as const, residentId }
@@ -2235,7 +2292,7 @@ export const useResidenceStore = create<ResidenceStore>()(
         const dates =
           extracted.moveIn && extracted.moveOut
             ? { moveIn: extracted.moveIn, moveOut: extracted.moveOut }
-            : stayFromMonths(new Date(), 2, 6);
+            : stayFromMonths(DEMO_TODAY, 2, 6);
         const applicantId = uid("apl");
         const applicationId = uid("app");
         const conversationId = uid("cnv");
@@ -2271,7 +2328,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               preferredMoveIn: dates.moveIn,
               preferredMoveOut: dates.moveOut,
               notes: ERASMUS_INQUIRY,
-              missingDocuments: ["ID scan"],
+              missingDocuments: ["passport"],
               timeline: [
                 {
                   id: uid("atl"),
@@ -2351,7 +2408,7 @@ export const useResidenceStore = create<ResidenceStore>()(
         const dates =
           extracted.moveIn && extracted.moveOut
             ? { moveIn: extracted.moveIn, moveOut: extracted.moveOut }
-            : stayFromMonths(new Date(), 9, 6);
+            : stayFromMonths(DEMO_TODAY, 9, 6);
         const applicantId = uid("apl");
         const applicationId = uid("app");
         const conversationId = uid("cnv");
@@ -2387,7 +2444,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               preferredMoveIn: dates.moveIn,
               preferredMoveOut: dates.moveOut,
               notes: EMAIL_INQUIRY,
-              missingDocuments: ["University enrollment"],
+              missingDocuments: ["enrollment"],
               timeline: [
                 { id: uid("atl"), at, actor: "Email", label: "Incoming email received" },
               ],
@@ -2552,13 +2609,80 @@ export const useResidenceStore = create<ResidenceStore>()(
         }));
         return true;
       },
+
+      cancelReservation: (reservationId) => {
+        const state = get();
+        const reservation = state.reservations.find((r) => r.id === reservationId);
+        if (!reservation || reservation.status === "cancelled") return false;
+        set((s) => {
+          const stillBooked = s.reservations.some(
+            (r) =>
+              r.id !== reservationId &&
+              r.bedId === reservation.bedId &&
+              (r.status === "confirmed" || r.status === "pending"),
+          );
+          const hasResident = s.residents.some(
+            (r) => r.bedId === reservation.bedId && r.status !== "alumni",
+          );
+          return {
+            reservations: s.reservations.map((r) =>
+              r.id === reservationId ? { ...r, status: "cancelled" as const } : r,
+            ),
+            beds: s.beds.map((b) => {
+              if (b.id !== reservation.bedId) return b;
+              if (hasResident) return { ...b, status: "occupied" as const };
+              if (stillBooked) return { ...b, status: "reserved" as const };
+              if (b.status === "maintenance") return b;
+              return { ...b, status: "available" as const, residentId: undefined };
+            }),
+            activityLog: pushActivity(
+              s.activityLog,
+              "Staff",
+              "Cancelled reservation",
+              reservation.bedId,
+            ),
+          };
+        });
+        return true;
+      },
+
+      setBedMaintenance: (bedId, blocked) => {
+        const state = get();
+        const bed = state.beds.find((b) => b.id === bedId);
+        if (!bed) return false;
+        if (blocked && bed.status === "occupied") return false;
+        set((s) => ({
+          beds: s.beds.map((b) => {
+            if (b.id !== bedId) return b;
+            if (blocked) return { ...b, status: "maintenance" as const };
+            const hasResident = s.residents.some(
+              (r) => r.bedId === bedId && r.status !== "alumni",
+            );
+            const hasReservation = s.reservations.some(
+              (r) =>
+                r.bedId === bedId &&
+                (r.status === "confirmed" || r.status === "pending"),
+            );
+            if (hasResident) return { ...b, status: "occupied" as const };
+            if (hasReservation) return { ...b, status: "reserved" as const };
+            return { ...b, status: "available" as const };
+          }),
+          activityLog: pushActivity(
+            s.activityLog,
+            "Staff",
+            blocked ? "Blocked bed for maintenance" : "Cleared bed maintenance",
+            bedId,
+          ),
+        }));
+        return true;
+      },
     }),
     {
       name: DEMO_STORAGE_KEY,
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<ResidenceStore>;
         const base = current as ResidenceStore;
-        return {
+        const merged = {
           ...base,
           ...saved,
           property: {
@@ -2576,6 +2700,7 @@ export const useResidenceStore = create<ResidenceStore>()(
             secretariat: base.property.secretariat,
           },
         };
+        return { ...merged, ...localizeCollections(merged.locale, merged) };
       },
       partialize: (state) => ({
         property: state.property,

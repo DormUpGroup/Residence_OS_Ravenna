@@ -8,6 +8,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import type { Locale } from "@/lib/types";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { statusLabel } from "@/lib/i18n/enum-labels";
 
 export default function ProfilePage() {
   const locale = useResidenceStore((s) => s.locale);
@@ -45,7 +46,7 @@ export default function ProfilePage() {
             <CardTitle>
               {ctx.resident.firstName} {ctx.resident.lastName}
             </CardTitle>
-            <Badge variant="outline">{ctx.resident.status}</Badge>
+            <Badge variant="outline">{statusLabel(locale, ctx.resident.status)}</Badge>
           </div>
           <CardDescription>
             {ctx.resident.email} · {ctx.resident.phone}
@@ -101,7 +102,6 @@ export default function ProfilePage() {
       <Card>
         <CardHeader>
           <CardTitle>{t.resident.notifications}</CardTitle>
-          <CardDescription>{t.common.demoOnly}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {(
@@ -134,11 +134,11 @@ export default function ProfilePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{locale === "it" ? "Profilo demo" : "Demo profile"}</CardTitle>
+          <CardTitle>{locale === "it" ? "Cambia profilo" : "Switch profile"}</CardTitle>
           <CardDescription>
             {locale === "it"
-              ? "Cambia residente attivo per la demo."
-              : "Switch active resident for the demo."}
+              ? "Seleziona il residente attivo."
+              : "Select the active resident."}
           </CardDescription>
         </CardHeader>
         <CardContent>

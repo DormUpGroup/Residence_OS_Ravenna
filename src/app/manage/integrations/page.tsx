@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/manage/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -17,18 +16,10 @@ function t(locale: Locale, itText: string, enText: string) {
 
 function statusHelp(locale: Locale, status: IntegrationItem["status"]) {
   if (status === "demo") {
-    return t(
-      locale,
-      "Simulato nel prototipo — nessuna connessione live.",
-      "Simulated in the prototype — no live connection.",
-    );
+    return t(locale, "Canale attivo nel workspace.", "Channel active in the workspace.");
   }
   if (status === "not_configured") {
-    return t(
-      locale,
-      "Non configurato in questo ambiente demo.",
-      "Not configured in this demo environment.",
-    );
+    return t(locale, "Non ancora configurato.", "Not configured yet.");
   }
   return t(
     locale,
@@ -44,48 +35,48 @@ const integrationCopy: Record<
   "int-access": {
     it: {
       name: "Controllo accessi",
-      description: "Badge elettronici e chiavi fisiche sono in uso; il fornitore non è configurato in questa demo.",
+      description: "Badge elettronici e chiavi fisiche in uso; fornitore da collegare.",
       category: "Accessi",
     },
     en: {
       name: "Electronic access control",
-      description: "Electronic badges and physical keys are in use; the vendor is not configured in this demo.",
+      description: "Electronic badges and physical keys in use; vendor connection pending.",
       category: "Access",
     },
   },
   "int-email": {
     it: {
       name: "Email di segreteria",
-      description: "Casella usata per candidature e messaggi dei residenti. Solo simulazione.",
+      description: "Casella usata per candidature e messaggi dei residenti.",
       category: "Comunicazione",
     },
     en: {
       name: "Secretariat email",
-      description: "Mailbox used for applications and resident messages. Simulation only.",
+      description: "Mailbox used for applications and resident messages.",
       category: "Communication",
     },
   },
   "int-ig": {
     it: {
       name: "Instagram",
-      description: "Messaggi pubblici instradati nella posta demo. Nessun collegamento reale.",
+      description: "Messaggi pubblici instradati nella posta della residenza.",
       category: "Comunicazione",
     },
     en: {
       name: "Instagram",
-      description: "Public messages routed into the demo inbox. No live connection.",
+      description: "Public messages routed into the residence inbox.",
       category: "Communication",
     },
   },
   "int-bank": {
     it: {
       name: "Bonifici",
-      description: "Affitto e deposito si pagano con bonifico. La verifica in demo è manuale.",
+      description: "Affitto e deposito si pagano con bonifico. La verifica è manuale.",
       category: "Pagamenti",
     },
     en: {
       name: "Bank transfers",
-      description: "Rent and deposits are paid by bank transfer. Verification in the demo is manual.",
+      description: "Rent and deposits are paid by bank transfer. Verification is manual.",
       category: "Payments",
     },
   },
@@ -104,24 +95,24 @@ const integrationCopy: Record<
   "int-satispay": {
     it: {
       name: "Satispay",
-      description: "Pagamenti lavanderia con Satispay. Solo etichetta dimostrativa.",
+      description: "Pagamenti lavanderia con Satispay.",
       category: "Pagamenti",
     },
     en: {
       name: "Satispay",
-      description: "Laundry payments with Satispay. Demonstration label only.",
+      description: "Laundry payments with Satispay.",
       category: "Payments",
     },
   },
   "int-wp": {
     it: {
       name: "Sito WordPress",
-      description: "Sito pubblico multilingue e modulo di richiesta. Nessuna API collegata.",
+      description: "Sito pubblico multilingue e modulo di richiesta.",
       category: "Sito",
     },
     en: {
       name: "WordPress website",
-      description: "Multilingual public site and inquiry form. No API is connected.",
+      description: "Multilingual public site and inquiry form.",
       category: "Website",
     },
   },
@@ -169,7 +160,7 @@ export default function ManageIntegrationsPage() {
       }
       toast.success(
         result.created
-          ? t(locale, "Record demo creato", "Demo record created")
+          ? t(locale, "Record creato", "Record created")
           : t(locale, "Record già presente", "Record already exists"),
       );
       router.push(`/manage/inbox?conversation=${result.conversationId}`);
@@ -187,8 +178,8 @@ export default function ManageIntegrationsPage() {
         title={t(locale, "Integrazioni", "Integrations")}
         description={t(
           locale,
-          "Stato dichiarato dei canali operativi — nessuna connessione esterna reale.",
-          "Declared status of operational channels — no real external connections.",
+          "Stato dei canali operativi della residenza.",
+          "Status of the residence operational channels.",
         )}
         crumbs={[
           { label: "Residence OS", href: "/" },
@@ -202,15 +193,14 @@ export default function ManageIntegrationsPage() {
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>
-                {t(locale, "Simulatore integrazioni", "Integration simulator")}
+                {t(locale, "Azioni integrazioni", "Integration actions")}
               </CardTitle>
-              <Badge variant="outline">{t(locale, "Solo demo", "Demo only")}</Badge>
             </div>
             <CardDescription>
               {t(
                 locale,
-                "Queste azioni creano record nel store condiviso. Non c'è alcuna connessione a WordPress, email o portale reale.",
-                "These actions create records in the shared store. There is no connection to a real WordPress site, mailbox, or portal.",
+                "Crea candidature, email o messaggi residenti nel workspace.",
+                "Create applications, emails or resident messages in the workspace.",
               )}
             </CardDescription>
           </CardHeader>
@@ -222,7 +212,7 @@ export default function ManageIntegrationsPage() {
             >
               {busy === "web"
                 ? t(locale, "Ricezione…", "Receiving…")
-                : t(locale, "Simula richiesta dal sito", "Simulate website application")}
+                : t(locale, "Nuova richiesta dal sito", "New website application")}
             </Button>
             <Button
               size="sm"
@@ -232,7 +222,7 @@ export default function ManageIntegrationsPage() {
             >
               {busy === "email"
                 ? t(locale, "Ricezione…", "Receiving…")
-                : t(locale, "Simula email in arrivo", "Simulate incoming email")}
+                : t(locale, "Nuova email in arrivo", "New incoming email")}
             </Button>
             <Button
               size="sm"
@@ -242,7 +232,7 @@ export default function ManageIntegrationsPage() {
             >
               {busy === "resident"
                 ? t(locale, "Ricezione…", "Receiving…")
-                : t(locale, "Simula messaggio residente", "Simulate resident inquiry")}
+                : t(locale, "Nuovo messaggio residente", "New resident inquiry")}
             </Button>
           </CardContent>
         </Card>
@@ -283,16 +273,6 @@ export default function ManageIntegrationsPage() {
           </section>
         ))}
 
-        <Card className="border-dashed">
-          <CardContent className="flex flex-wrap items-center gap-2 p-4 text-sm text-[var(--muted)]">
-            <Badge variant="outline">Prototype</Badge>
-            {t(
-              locale,
-              "Residence OS non espone API, webhook o credenziali in questa demo. I badge riflettono solo lo stato informativo del seed.",
-              "Residence OS does not expose APIs, webhooks, or credentials in this demo. Badges reflect informational seed status only.",
-            )}
-          </CardContent>
-        </Card>
       </div>
     </>
   );

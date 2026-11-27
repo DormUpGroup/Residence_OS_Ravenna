@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { useResidenceStore } from "@/store/use-residence-store";
 
-type Tone = "default" | "secondary" | "outline" | "warning" | "danger";
+type Tone = "default" | "secondary" | "outline" | "warning" | "danger" | "info";
 
 const toneMap: Record<string, Tone> = {
   occupied: "default",
@@ -31,6 +31,7 @@ const toneMap: Record<string, Tone> = {
   proof_submitted: "warning",
   renewal_requested: "warning",
   maintenance: "danger",
+  departing: "info",
   offer_sent: "warning",
   documents_pending: "warning",
   deposit_pending: "warning",
@@ -40,6 +41,14 @@ const toneMap: Record<string, Tone> = {
   demo: "secondary",
   not_configured: "outline",
   vendor_unknown: "warning",
+  expired: "danger",
+  inactive: "secondary",
+  ending_soon: "warning",
+  // Task / maintenance priority — soft tint only
+  high: "danger",
+  medium: "warning",
+  low: "secondary",
+  urgent: "danger",
 };
 
 const labels: Record<string, { it: string; en: string }> = {
@@ -64,11 +73,19 @@ const labels: Record<string, { it: string; en: string }> = {
   in_progress: { it: "In corso", en: "In progress" },
   resolved: { it: "Risolta", en: "Resolved" },
   closed: { it: "Chiusa", en: "Closed" },
-  maintenance: { it: "Manutenzione", en: "Maintenance" },
-  demo: { it: "Demo", en: "Demo" },
+  maintenance: { it: "Fuori servizio", en: "Out of service" },
+  departing: { it: "In partenza", en: "Departing" },
+  demo: { it: "Attivo", en: "Active" },
   not_configured: { it: "Non configurato", en: "Not configured" },
   vendor_unknown: { it: "Fornitore sconosciuto", en: "Vendor unknown" },
   proof_submitted: { it: "Prova inviata", en: "Proof submitted" },
+  expired: { it: "Scaduto", en: "Expired" },
+  inactive: { it: "Inattivo", en: "Inactive" },
+  ending_soon: { it: "In scadenza", en: "Ending soon" },
+  high: { it: "Alta", en: "High" },
+  medium: { it: "Media", en: "Medium" },
+  low: { it: "Bassa", en: "Low" },
+  urgent: { it: "Urgente", en: "Urgent" },
 };
 
 export function StatusBadge({ value }: { value: string }) {

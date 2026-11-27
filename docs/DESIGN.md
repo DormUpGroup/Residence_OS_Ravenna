@@ -45,6 +45,17 @@ Lime is not used as text on white. Management stays on the neutral canvas. Stude
 - Hairline borders (`1px`) using `--border`
 - Minimal shadows — prefer borders over elevation
 
+## Occupancy timeline
+
+Resource scheduler for student housing (multi-month contracts), not a day-grid of colored cells.
+
+- **One engine** (`src/lib/occupancy-timeline.ts`) drives Giorno / Settimana / Mese / Anno via shared geometry: `getVisibleInterval`, `timeToPosition`, `clipIntervalToGeometry`, `getTimelineColumns`.
+- **Date-only convention:** stays cover nights from start through end inclusive → visual span `[startOfDay(start), startOfDay(end)+1day)`. Same-day turnover (A ends D, B starts D) both cover day D; morning/afternoon property rules are not modeled.
+- **Year view** defaults to an academic window starting in September (configurable “Inizio vista annuale” in filters).
+- Booking blocks use muted occupied green (`#E2EDE4` / `#BED4C3` / `#315C39`), amber reserved, dashed pending, patterned out-of-service. Labels adapt to width (full → name → initials → dot). Continuation edges when clipped.
+- Upcoming departure is an event marker on the end boundary, not a separate occupancy color.
+- Page chrome: title + inline summary + one toolbar (nav, Today, segmented scale, search, filters, Find a bed, overflow). No permanent KPI cards or filter panel.
+
 ## Layout patterns
 
 ### Management (`/manage`)
@@ -56,9 +67,9 @@ Lime is not used as text on white. Management stays on the neutral canvas. Stude
 
 ### Applicant & Resident portals
 
-- Mobile-first
-- Clear top/bottom navigation
-- Large touch targets (≥44px)
+- Mobile-first on small screens; desktop widens the content instead of keeping a phone column
+- Resident portal: bottom tab bar on mobile, left sidebar from `md` up, content up to `max-w-5xl`
+- Clear top/bottom navigation on phone; large touch targets (≥44px)
 - Same accent and surface language as management
 
 ## Components

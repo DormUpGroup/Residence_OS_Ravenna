@@ -77,6 +77,7 @@ export type DocumentRequirementKey =
   | "codice_fiscale"
   | "enrollment"
   | "guarantor"
+  | "proof_of_funds"
   | "visa";
 
 export interface PropertyConfig {
@@ -182,7 +183,8 @@ export interface Application {
   assignedBedId?: string;
   score?: number;
   notes?: string;
-  missingDocuments: string[];
+  /** Canonical document type keys still outstanding; see `src/lib/document-types.ts`. */
+  missingDocuments: DocumentRequirementKey[];
   timeline: ActivityEvent[];
   contractAcknowledgedAt?: string;
 }

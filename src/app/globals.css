@@ -14,6 +14,8 @@
   --danger-soft: #fee2e2;
   --warning: #b45309;
   --warning-soft: #ffedd5;
+  --status-occupied: #0369a1;
+  --status-occupied-soft: #e0f2fe;
   --brand-lime: #b0c653;
   --brand-orange: #e77c37;
   --brand-petrol: #073e56;
@@ -32,7 +34,11 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-status-occupied: var(--status-occupied);
+  --color-status-occupied-soft: var(--status-occupied-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { PropertyPhoto } from "@/components/media/property-photo";
 import { ArrowLeft, Search, WashingMachine } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -30,8 +29,8 @@ export default function GuidePage() {
         <h1 className="text-xl font-semibold tracking-tight">{t.resident.guideTitle}</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
           {locale === "it"
-            ? "Informazioni verificate o etichettate come demo."
-            : "Verified information or clearly labeled demo content."}
+            ? "Orari, accessi, servizi e indicazioni utili."
+            : "Hours, access, services and useful information."}
         </p>
       </div>
 
@@ -83,9 +82,6 @@ export default function GuidePage() {
                   ) : null}
                   {item.title[locale]}
                 </CardTitle>
-                <Badge variant={item.verified ? "default" : "warning"}>
-                  {item.verified ? t.resident.verified : t.resident.demoContent}
-                </Badge>
               </CardHeader>
               <CardContent className="text-sm text-[var(--muted)]">
                 {item.body[locale]}

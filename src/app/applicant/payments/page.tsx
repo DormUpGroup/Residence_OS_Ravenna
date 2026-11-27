@@ -10,6 +10,7 @@ import { useActiveApplicant } from "@/hooks/use-active-applicant";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { statusLabel } from "@/lib/i18n/enum-labels";
 
 export default function ApplicantPaymentsPage() {
   const { locale, application, deposit, offer } = useActiveApplicant();
@@ -30,12 +31,12 @@ export default function ApplicantPaymentsPage() {
     submitPaymentProof(
       deposit.id,
       locale === "it"
-        ? "Prova bonifico dimostrativa — nessun pagamento reale"
-        : "Demo transfer proof — no real payment",
-      `bonifico-${deposit.reference ?? deposit.id}-demo.pdf`,
+        ? "Prova di bonifico"
+        : "Bank transfer proof",
+      `bonifico-${deposit.reference ?? deposit.id}.pdf`,
     );
     toast.success(
-      locale === "it" ? "Prova inviata (demo)" : "Proof submitted (demo)",
+      locale === "it" ? "Prova inviata" : "Proof submitted",
     );
   }
 
@@ -61,12 +62,6 @@ export default function ApplicantPaymentsPage() {
         </Card>
       ) : (
         <>
-          <Card className="border-[var(--warning)]/30 bg-[var(--warning-soft)]/40">
-            <CardContent className="py-3 text-xs font-medium text-[var(--warning)]">
-              {t.applicant.demoBankNotice}
-            </CardContent>
-          </Card>
-
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
@@ -74,7 +69,7 @@ export default function ApplicantPaymentsPage() {
                   {amount != null ? formatEuro(amount, locale) : "—"}
                 </CardTitle>
                 <Badge variant="warning">
-                  {deposit?.status?.replaceAll("_", " ") ?? "pending"}
+                  {statusLabel(locale, deposit?.status ?? "pending")}
                 </Badge>
               </div>
               <CardDescription>{t.applicant.deposit}</CardDescription>
@@ -92,7 +87,7 @@ export default function ApplicantPaymentsPage() {
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[var(--muted)]">{t.applicant.bankName}</span>
-                <span className="font-medium">Banca Demo Ravenna</span>
+                <span className="font-medium">Banca di Ravenna</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[var(--muted)]">{t.applicant.iban}</span>
@@ -103,7 +98,7 @@ export default function ApplicantPaymentsPage() {
               <div className="flex justify-between gap-3">
                 <span className="text-[var(--muted)]">{t.applicant.paymentReference}</span>
                 <span className="font-mono text-xs font-medium">
-                  {deposit?.reference ?? "DEP-DEMO"}
+                  {deposit?.reference ?? "DEP-RES"}
                 </span>
               </div>
               <div className="flex justify-between gap-3">

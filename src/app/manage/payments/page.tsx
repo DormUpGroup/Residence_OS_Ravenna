@@ -9,10 +9,13 @@ import { PageHeader } from "@/components/manage/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { paymentMethodLabel } from "@/lib/property-labels";
 import { selectOverviewMetrics } from "@/lib/selectors";
 import type { Locale, Payment, PaymentStatus, PaymentType, ResidenceState } from "@/lib/types";
 import { cn, formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { demoDateIso } from "@/lib/demo-clock";
+import { statusLabel } from "@/lib/i18n/enum-labels";
 
 const selectClass =
   "flex h-9 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
@@ -68,8 +71,8 @@ export default function ManagePaymentsPage() {
         (p) =>
           p.status === "pending" &&
           p.type === "rent" &&
-          parseISO(p.dueDate) >= parseISO("2025-11-25") &&
-          parseISO(p.dueDate) <= parseISO("2025-12-10"),
+          parseISO(p.dueDate) >= parseISO(demoDateIso(0)) &&
+          parseISO(p.dueDate) <= parseISO(demoDateIso(15)),
       ),
     [state.payments],
   );
@@ -109,8 +112,8 @@ export default function ManagePaymentsPage() {
         title={t(locale, "Pagamenti", "Payments")}
         description={t(
           locale,
-          "Affitti attesi dagli contratti attivi, depositi e storico — verifica manuale bonifici (demo).",
-          "Rent expected from active contracts, deposits, and history — manual transfer verification (demo).",
+          "Affitti attesi dagli contratti attivi, depositi e storico — verifica manuale bonifici.",
+          "Rent expected from active contracts, deposits, and history — manual transfer verification.",
         )}
         crumbs={[
           { label: "Residence OS", href: "/" },
@@ -191,11 +194,11 @@ export default function ManagePaymentsPage() {
                 aria-label={t(locale, "Filtra stato", "Filter status")}
               >
                 <option value="all">{t(locale, "Tutti gli stati", "All statuses")}</option>
-                <option value="pending">pending</option>
-                <option value="paid">paid</option>
-                <option value="overdue">overdue</option>
-                <option value="proof_submitted">proof_submitted</option>
-                <option value="cancelled">cancelled</option>
+                <option value="pending">{statusLabel(locale, "pending")}</option>
+                <option value="paid">{statusLabel(locale, "paid")}</option>
+                <option value="overdue">{statusLabel(locale, "overdue")}</option>
+                <option value="proof_submitted">{statusLabel(locale, "proof_submitted")}</option>
+                <option value="cancelled">{statusLabel(locale, "cancelled")}</option>
               </select>
               <select
                 className={selectClass}
@@ -246,7 +249,10 @@ export default function ManagePaymentsPage() {
                         <StatusBadge value={payment.status} />
                       </td>
                       <td className="max-w-[140px] truncate px-4 py-2.5 text-xs text-[var(--muted)]">
-                        {payment.reference ?? payment.method ?? "—"}
+                        {payment.reference ??
+                          (payment.method
+                            ? paymentMethodLabel(locale, payment.method)
+                            : "—")}
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         {canVerify ? (
@@ -278,13 +284,6 @@ export default function ManagePaymentsPage() {
           </CardContent>
         </Card>
 
-        <p className="text-xs text-[var(--muted)]">
-          {t(
-            locale,
-            "Prototipo: nessun collegamento bancario reale. La verifica aggiorna solo lo stato demo condiviso.",
-            "Prototype: no real banking connection. Verification only updates shared demo state.",
-          )}
-        </p>
       </div>
     </>
   );

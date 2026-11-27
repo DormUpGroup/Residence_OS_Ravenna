@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
 import { CHECK_IN_CHECKLIST } from "@/lib/types";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { localizeContent } from "@/lib/i18n/content";
 
 export default function ApplicantArrivalPage() {
   const { locale, application, offer, property } = useActiveApplicant();
@@ -167,7 +168,7 @@ export default function ApplicantArrivalPage() {
           ))}
           <div className="mt-3 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
             {locale === "it" ? "Checklist operativa staff:" : "Staff operational checklist:"}{" "}
-            {CHECK_IN_CHECKLIST.map((c) => c.label).join(" · ")}
+            {CHECK_IN_CHECKLIST.map((c) => localizeContent(locale, c.label)).join(" · ")}
           </div>
         </CardContent>
       </Card>

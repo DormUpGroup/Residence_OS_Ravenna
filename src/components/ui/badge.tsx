@@ -15,6 +15,7 @@ const badgeVariants = cva(
           "border-transparent bg-[var(--warning-soft)] text-[var(--warning)]",
         danger:
           "border-transparent bg-[var(--danger-soft)] text-[var(--danger)]",
+        info: "border-transparent bg-sky-100 text-sky-800",
       },
     },
     defaultVariants: {

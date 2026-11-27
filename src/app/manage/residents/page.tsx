@@ -22,6 +22,9 @@ import {
 import type { Locale, Resident, ResidenceState } from "@/lib/types";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { DEMO_TODAY } from "@/lib/demo-clock";
+import { localizeContent } from "@/lib/i18n/content";
+import { paymentTypeLabel } from "@/lib/i18n/enum-labels";
 
 const selectClass =
   "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
@@ -172,7 +175,8 @@ function ResidentDetailDrawer({
         open={open}
         onClose={onClose}
         title={t(locale, "Residente", "Resident")}
-        widthClass="w-full max-w-xl"
+        widthClass="w-[min(92vw,72rem)]"
+        placement="center"
       >
         <p className="text-sm text-[var(--muted)]">
           {t(locale, "Record non trovato", "Record not found")}
@@ -205,23 +209,25 @@ function ResidentDetailDrawer({
       onClose={onClose}
       title={title}
       description={bed.label}
-      widthClass="w-full max-w-xl"
+      widthClass="w-[min(92vw,72rem)]"
+      placement="center"
+      stableHeight
     >
       <Tabs tabs={tabItems} value={tab} onChange={(id) => setTab(id as DrawerTabId)} />
 
-      <div className="mt-4 space-y-4">
+      <div className="mt-4 min-w-0 space-y-4">
         {tab === "overview" ? (
           <>
-            <dl className="grid gap-1.5 text-sm">
-              <div className="flex justify-between gap-2">
+            <dl className="grid grid-cols-[minmax(7rem,max-content)_minmax(0,1fr)] items-baseline gap-x-8 gap-y-2.5 text-sm">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">Email</dt>
                 <dd>{resident.email}</dd>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">{t(locale, "Nazionalità", "Nationality")}</dt>
                 <dd>{resident.nationality}</dd>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">{t(locale, "Profilo", "Profile")}</dt>
                 <dd>
                   {resident.profileType === "student"
@@ -230,7 +236,7 @@ function ResidentDetailDrawer({
                 </dd>
               </div>
               {resident.university ? (
-                <div className="flex justify-between gap-2">
+                <div className="contents">
                   <dt className="text-[var(--muted)]">{t(locale, "Università", "University")}</dt>
                   <dd>{resident.university}</dd>
                 </div>
@@ -279,12 +285,12 @@ function ResidentDetailDrawer({
           {ctx.room ? (
             <RoomTypeThumb roomType={ctx.room.type} locale={locale} />
           ) : null}
-          <dl className="grid gap-1.5 text-sm">
-            <div className="flex justify-between gap-2">
+          <dl className="grid grid-cols-[minmax(7rem,max-content)_minmax(0,1fr)] items-baseline gap-x-8 gap-y-2.5 text-sm">
+            <div className="contents">
               <dt className="text-[var(--muted)]">{t(locale, "Appartamento", "Apartment")}</dt>
               <dd>{ctx.apartment?.code ?? "—"}</dd>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="contents">
               <dt className="text-[var(--muted)]">{t(locale, "Camera", "Room")}</dt>
               <dd>
                 {ctx.room?.code ?? "—"} (
@@ -294,19 +300,19 @@ function ResidentDetailDrawer({
                 )
               </dd>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="contents">
               <dt className="text-[var(--muted)]">{t(locale, "Posto letto", "Bed")}</dt>
               <dd>{ctx.bed.code}</dd>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="contents">
               <dt className="text-[var(--muted)]">{t(locale, "Stato letto", "Bed status")}</dt>
               <dd>
                 <StatusBadge value={ctx.bed.status} />
               </dd>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="contents">
               <dt className="text-[var(--muted)]">{t(locale, "Date soggiorno", "Stay dates")}</dt>
-              <dd className="text-right">
+              <dd>
                 {format(parseISO(resident.moveIn), "d MMM yyyy", { locale: dateLocale })}
                 {" → "}
                 {format(parseISO(resident.moveOut), "d MMM yyyy", { locale: dateLocale })}
@@ -341,12 +347,12 @@ function ResidentDetailDrawer({
 
         {tab === "contract" ? (
           contract ? (
-            <dl className="grid gap-1.5 text-sm">
-              <div className="flex justify-between gap-2">
+            <dl className="grid grid-cols-[minmax(7rem,max-content)_minmax(0,1fr)] items-baseline gap-x-8 gap-y-2.5 text-sm">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">ID</dt>
                 <dd className="font-mono text-xs">{contract.id}</dd>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">{t(locale, "Periodo", "Period")}</dt>
                 <dd>
                   {format(parseISO(contract.startDate), "d MMM yyyy", { locale: dateLocale })}
@@ -354,22 +360,22 @@ function ResidentDetailDrawer({
                   {format(parseISO(contract.endDate), "d MMM yyyy", { locale: dateLocale })}
                 </dd>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">{t(locale, "Canone", "Rent")}</dt>
                 <dd>{formatEuro(contract.monthlyRent, locale)}</dd>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">{t(locale, "Deposito", "Deposit")}</dt>
                 <dd>{formatEuro(contract.deposit, locale)}</dd>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="contents">
                 <dt className="text-[var(--muted)]">{t(locale, "Stato", "Status")}</dt>
                 <dd>
                   <StatusBadge value={contract.status} />
                 </dd>
               </div>
               {contract.signedAt ? (
-                <div className="flex justify-between gap-2">
+                <div className="contents">
                   <dt className="text-[var(--muted)]">{t(locale, "Firmato", "Signed")}</dt>
                   <dd>
                     {format(parseISO(contract.signedAt), "d MMM yyyy", { locale: dateLocale })}
@@ -377,7 +383,7 @@ function ResidentDetailDrawer({
                 </div>
               ) : null}
               {contract.renewalRequested ? (
-                <Badge variant="warning" className="w-fit">
+                <Badge variant="warning" className="col-span-full w-fit">
                   {t(locale, "Rinnovo richiesto", "Renewal requested")}
                 </Badge>
               ) : null}
@@ -403,7 +409,7 @@ function ResidentDetailDrawer({
                 >
                   <div>
                     <div className="font-medium">
-                      {p.type} · {formatEuro(p.amount, locale)}
+                      {paymentTypeLabel(locale, p.type)} · {formatEuro(p.amount, locale)}
                     </div>
                     <div className="text-xs text-[var(--muted)]">
                       {t(locale, "Scadenza", "Due")}{" "}
@@ -474,11 +480,11 @@ function ResidentDetailDrawer({
             ) : (
               [...activity].reverse().map((ev) => (
                 <li key={ev.id} className="rounded-md border border-[var(--border)] px-2 py-1.5">
-                  <div className="font-medium">{ev.label}</div>
+                  <div className="font-medium">{localizeContent(locale, ev.label)}</div>
                   <div className="text-[var(--muted)]">
-                    {ev.actor} · {format(parseISO(ev.at), "d MMM yyyy HH:mm", { locale: dateLocale })}
+                    {localizeContent(locale, ev.actor)} · {format(parseISO(ev.at), "d MMM yyyy HH:mm", { locale: dateLocale })}
                   </div>
-                  {ev.detail ? <div className="text-[var(--muted)]">{ev.detail}</div> : null}
+                  {ev.detail ? <div className="text-[var(--muted)]">{localizeContent(locale, ev.detail)}</div> : null}
                 </li>
               ))
             )}
@@ -499,7 +505,7 @@ function ResidentsPageContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const dateLocale = locale === "it" ? it : enUS;
-  const today = useMemo(() => parseISO("2025-11-25"), []);
+  const today = DEMO_TODAY;
 
   const openResident = useCallback(
     (id: string) => {

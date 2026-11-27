@@ -9,6 +9,8 @@ import type {
   ResidenceState,
 } from "@/lib/types";
 import { APPLICATION_PIPELINE } from "@/lib/types";
+import { documentTypeOrder } from "@/lib/document-types";
+import { DOCUMENT_TYPES } from "@/lib/document-types";
 import { getBedContext } from "@/lib/selectors";
 
 const EU_EEA = new Set([
@@ -51,33 +53,10 @@ export type DocumentRequirement = {
   title: { it: string; en: string };
 };
 
-export const DOCUMENT_REQUIREMENTS: DocumentRequirement[] = [
-  {
-    key: "passport",
-    category: "id",
-    title: { it: "Passaporto o documento d'identità", en: "Passport or identity document" },
-  },
-  {
-    key: "codice_fiscale",
-    category: "other",
-    title: { it: "Codice fiscale", en: "Italian tax code (codice fiscale)" },
-  },
-  {
-    key: "enrollment",
-    category: "other",
-    title: { it: "Iscrizione universitaria", en: "University enrollment" },
-  },
-  {
-    key: "guarantor",
-    category: "other",
-    title: { it: "Documentazione del garante", en: "Guarantor documentation" },
-  },
-  {
-    key: "visa",
-    category: "id",
-    title: { it: "Visto di studio / soggiorno", en: "Study / residence visa" },
-  },
-];
+/** Documents every applicant checklist can ask for (proof of funds is tracked but not asked by default). */
+export const DOCUMENT_REQUIREMENTS: DocumentRequirement[] = DOCUMENT_TYPES.filter(
+  (d) => d.key !== "proof_of_funds",
+).map((d) => ({ key: d.key, category: d.category, title: d.label }));
 
 export function requirementsForApplicant(applicant: Applicant): DocumentRequirement[] {
   return DOCUMENT_REQUIREMENTS.filter((req) => {
@@ -285,7 +264,7 @@ export function nextApplicantAction(
 export function includedServices(locale: Locale) {
   if (locale === "it") {
     return [
-      "Utenze base incluse (come da offerta dimostrativa)",
+      "Utenze base incluse",
       "Wi-Fi in appartamento",
       "Accesso lavanderia (Satispay / POS)",
       "Badge elettronico + chiave fisica",
@@ -293,7 +272,7 @@ export function includedServices(locale: Locale) {
     ];
   }
   return [
-    "Basic utilities included (demo offer terms)",
+    "Basic utilities included",
     "In-apartment Wi-Fi",
     "Laundry access (Satispay / card)",
     "Electronic badge + physical key",
@@ -304,16 +283,62 @@ export function includedServices(locale: Locale) {
 export function offerConditions(locale: Locale) {
   if (locale === "it") {
     return [
-      "Offerta valida 5 giorni dalla data di invio (demo).",
+      "Offerta valida 5 giorni dalla data di invio.",
       "Il deposito è pari a una mensilità e va versato tramite bonifico.",
       "Il contratto diventa disponibile dopo verifica del deposito.",
-      "Dati bancari e importi sono fittizi — solo prototipo.",
     ];
   }
   return [
-    "Offer valid for 5 days from send date (demo).",
+    "Offer valid for 5 days from send date.",
     "Deposit equals one month’s rent and is paid by bank transfer.",
     "Contract becomes available after deposit verification.",
-    "Bank details and amounts are fictional — prototype only.",
   ];
+}
+
+export type DocChecklistStatus = "uploaded" | "under_review" | "missing";
+
+export type ApplicationDocItem = {
+  key: DocumentRequirementKey;
+  status: DocChecklistStatus;
+  /** The file on record for this type, when one exists. */
+  document?: DocumentRecord;
+};
+
+/**
+ * What staff see for one application: every document type being tracked for it, either
+ * still outstanding (`missingDocuments`) or already on file. A file that was rejected counts
+ * as missing again; a file awaiting review is "under review"; an approved one is "uploaded".
+ */
+export function getApplicationDocChecklist(
+  state: ResidenceState,
+  application: Application,
+): ApplicationDocItem[] {
+  const docs = state.documents.filter(
+    (d) =>
+      d.ownerType === "applicant" &&
+      d.ownerId === application.applicantId &&
+      d.requirementKey,
+  );
+  const keys = new Set<DocumentRequirementKey>(application.missingDocuments);
+  for (const d of docs) if (d.requirementKey) keys.add(d.requirementKey);
+
+  return [...keys]
+    .sort((a, b) => documentTypeOrder(a) - documentTypeOrder(b))
+    .map((key) => {
+      const document = docs.find((d) => d.requirementKey === key);
+      let status: DocChecklistStatus;
+      if (!document || document.reviewStatus === "rejected" || document.reviewStatus === "required") {
+        status = "missing";
+      } else if (document.reviewStatus === "approved") {
+        status = "uploaded";
+      } else {
+        status = "under_review";
+      }
+      return { key, status, document };
+    });
+}
+
+export function summarizeDocChecklist(items: ApplicationDocItem[]) {
+  const missing = items.filter((i) => i.status === "missing");
+  return { total: items.length, missing: missing.length, missingKeys: missing.map((i) => i.key) };
 }

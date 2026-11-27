@@ -5,7 +5,6 @@ import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { PropertyPhoto } from "@/components/media/property-photo";
 import { PageHeader } from "@/components/manage/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
@@ -15,6 +14,7 @@ import {
 } from "@/lib/selectors";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { localizeContent } from "@/lib/i18n/content";
 
 export default function ManageOverviewPage() {
   const locale = useResidenceStore((s) => s.locale);
@@ -86,8 +86,8 @@ export default function ManageOverviewPage() {
         title={locale === "it" ? "Panoramica operativa" : "Operational overview"}
         description={
           locale === "it"
-            ? "Metriche derivate dai record demo condivisi — Via Marconi"
-            : "Metrics derived from shared demo records — Via Marconi"
+            ? "Metriche operative — Via Marconi"
+            : "Operational metrics — Via Marconi"
         }
         crumbs={[
           { label: "Residence OS", href: "/" },
@@ -129,7 +129,6 @@ export default function ManageOverviewPage() {
               <CardTitle>
                 {locale === "it" ? "Briefing AI giornaliero" : "AI daily briefing"}
               </CardTitle>
-              <Badge variant="outline">Demo</Badge>
             </div>
           </CardHeader>
           <CardContent className="text-sm leading-relaxed text-[var(--foreground)]">
@@ -233,10 +232,10 @@ export default function ManageOverviewPage() {
             <CardContent className="space-y-2">
               {state.activityLog.slice(0, 8).map((event) => (
                 <div key={event.id} className="border-b border-[var(--border)] pb-2 last:border-0">
-                  <div className="text-sm font-medium">{event.label}</div>
+                  <div className="text-sm font-medium">{localizeContent(locale, event.label)}</div>
                   <div className="text-[11px] text-[var(--muted)]">
-                    {event.actor}
-                    {event.detail ? ` · ${event.detail}` : ""}
+                    {localizeContent(locale, event.actor)}
+                    {event.detail ? ` · ${localizeContent(locale, event.detail)}` : ""}
                   </div>
                 </div>
               ))}
@@ -254,24 +253,29 @@ export default function ManageOverviewPage() {
             </Link>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 xl:grid-cols-9">
               {aptOcc.map(({ apartment, occupied, total }) => (
                 <Link
                   key={apartment.id}
                   href="/manage/occupancy"
-                  className="rounded-md border border-[var(--border)] p-2 hover:border-[var(--accent)]"
+                  className="flex aspect-square flex-col justify-between rounded-md border border-[var(--border)] p-3 hover:border-[var(--accent)]"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold">{apartment.code}</span>
-                    <span className="tabular-nums text-[var(--muted)]">
-                      {occupied}/{total}
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-muted)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--accent)]"
-                      style={{ width: `${total ? (occupied / total) * 100 : 0}%` }}
-                    />
+                  <span className="text-sm font-semibold">{apartment.code}</span>
+                  <span className="text-lg font-semibold leading-none tabular-nums text-[var(--foreground)]">
+                    {occupied}
+                    <span className="text-sm font-normal text-[var(--muted)]">/{total}</span>
+                  </span>
+                  <div className="flex items-center gap-1.5" aria-hidden>
+                    {Array.from({ length: total }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`h-2 w-2 rounded-full ${
+                          i < occupied
+                            ? "bg-[var(--accent)]"
+                            : "bg-[var(--border)]"
+                        }`}
+                      />
+                    ))}
                   </div>
                 </Link>
               ))}

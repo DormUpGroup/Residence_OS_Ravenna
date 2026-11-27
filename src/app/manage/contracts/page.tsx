@@ -5,7 +5,6 @@ import {
   differenceInCalendarDays,
   format,
   parseISO,
-  startOfDay,
 } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { toast } from "sonner";
@@ -18,6 +17,9 @@ import { getBedContext, stayExtensionSlot } from "@/lib/selectors";
 import type { Contract, DocumentRecord, Locale, ResidenceState } from "@/lib/types";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { DEMO_TODAY } from "@/lib/demo-clock";
+import { stayChangeTypeLabel } from "@/lib/i18n/enum-labels";
+import { documentTypeLabel } from "@/lib/document-types";
 
 function t(locale: Locale, itText: string, enText: string) {
   return locale === "it" ? itText : enText;
@@ -70,26 +72,26 @@ function buildContractPreviewHtml(
 
   if (locale === "it") {
     return `<article>
-<h1 style="font-size:1rem;margin:0 0 0.5rem">Contratto di locazione (demo)</h1>
+<h1 style="font-size:1rem;margin:0 0 0.5rem">Contratto di locazione</h1>
 <p style="margin:0 0 0.75rem;color:#57534e;font-size:0.875rem">Via Marconi — A Student Place · ${state.property.operator}</p>
 <p><strong>Locatario:</strong> ${name}</p>
 <p><strong>Alloggio:</strong> ${apt} · camera ${room} · posto letto ${bed}</p>
 <p><strong>Periodo:</strong> ${contract.startDate} – ${contract.endDate}</p>
 <p><strong>Canone mensile:</strong> ${formatEuro(contract.monthlyRent, "it")}</p>
 <p><strong>Deposito cauzionale:</strong> ${formatEuro(contract.deposit, "it")}</p>
-<p style="margin-top:1rem;font-size:0.8rem;color:#78716c">Anteprima HTML dimostrativa — nessuna firma elettronica. ID contratto: ${contract.id}</p>
+<p style="margin-top:1rem;font-size:0.8rem;color:#78716c">ID contratto: ${contract.id}</p>
 </article>`;
   }
 
   return `<article>
-<h1 style="font-size:1rem;margin:0 0 0.5rem">Lease agreement (demo)</h1>
+<h1 style="font-size:1rem;margin:0 0 0.5rem">Lease agreement</h1>
 <p style="margin:0 0 0.75rem;color:#57534e;font-size:0.875rem">Via Marconi — A Student Place · ${state.property.operator}</p>
 <p><strong>Tenant:</strong> ${name}</p>
 <p><strong>Unit:</strong> ${apt} · room ${room} · bed ${bed}</p>
 <p><strong>Term:</strong> ${contract.startDate} – ${contract.endDate}</p>
 <p><strong>Monthly rent:</strong> ${formatEuro(contract.monthlyRent, "en")}</p>
 <p><strong>Security deposit:</strong> ${formatEuro(contract.deposit, "en")}</p>
-<p style="margin-top:1rem;font-size:0.8rem;color:#78716c">Demo HTML preview only — no e-signature. Contract ID: ${contract.id}</p>
+<p style="margin-top:1rem;font-size:0.8rem;color:#78716c">Contract ID: ${contract.id}</p>
 </article>`;
 }
 
@@ -185,7 +187,7 @@ export default function ContractsPage() {
     state.contracts[0]?.id ?? null,
   );
 
-  const today = useMemo(() => startOfDay(parseISO("2025-11-25")), []);
+  const today = DEMO_TODAY;
   const dateLocale = locale === "it" ? it : enUS;
 
   const contractsSorted = useMemo(
@@ -365,8 +367,8 @@ export default function ContractsPage() {
               <p className="text-xs text-[var(--muted)]">
                 {t(
                   locale,
-                  "HTML dimostrativo — senza firme reali",
-                  "Demo HTML — no real signatures",
+                  "Anteprima contratto",
+                  "Contract preview",
                 )}
               </p>
             </div>
@@ -438,7 +440,7 @@ export default function ContractsPage() {
                       <div className="mt-1 flex flex-wrap gap-1">
                         {app.missingDocuments.map((d) => (
                           <Badge key={d} variant="warning">
-                            {d}
+                            {documentTypeLabel(locale, d)}
                           </Badge>
                         ))}
                       </div>
@@ -465,7 +467,7 @@ export default function ContractsPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <div className="font-medium">
-                          {residentName(state, item.residentId)} · {item.type}
+                          {residentName(state, item.residentId)} · {stayChangeTypeLabel(locale, item.type)}
                         </div>
                         <div className="text-xs text-[var(--muted)]">
                           {format(parseISO(item.proposedDate), "d MMM yyyy", {

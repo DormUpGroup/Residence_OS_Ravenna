@@ -18,6 +18,7 @@ import {
 } from "@/lib/resident-assistant";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { demoNowIso } from "@/lib/demo-clock";
 
 function uid() {
   return `chat-${Math.random().toString(36).slice(2, 9)}`;
@@ -49,9 +50,9 @@ export function MessagesClient() {
       role: "assistant",
       body:
         locale === "it"
-          ? "Ciao! Sono l'assistente dimostrativo di Via Marconi. Prova a descrivere un problema di riscaldamento."
-          : "Hi! I'm the Via Marconi demonstration assistant. Try describing a heating problem.",
-      createdAt: new Date().toISOString(),
+          ? "Ciao! Sono l'assistente di Via Marconi. Posso aiutarti su Wi-Fi, lavanderia, pagamenti e manutenzione."
+          : "Hi! I'm the Via Marconi assistant. I can help with Wi-Fi, laundry, payments and maintenance.",
+      createdAt: demoNowIso(),
     },
   ]);
   const [pendingReply, setPendingReply] = useState<AssistantReply | null>(null);
@@ -78,7 +79,7 @@ export function MessagesClient() {
     if (!text || thinking) return;
     setChat((prev) => [
       ...prev,
-      { id: uid(), role: "user", body: text, createdAt: new Date().toISOString() },
+      { id: uid(), role: "user", body: text, createdAt: demoNowIso() },
     ]);
     setDraft("");
     setThinking(true);
@@ -90,7 +91,7 @@ export function MessagesClient() {
           id: uid(),
           role: "assistant",
           body: reply.text,
-          createdAt: new Date().toISOString(),
+          createdAt: demoNowIso(),
           suggestMaintenance: reply.suggestMaintenance,
           offerStaffContact: reply.offerStaffContact,
           mediaIds: reply.mediaIds,
@@ -120,7 +121,7 @@ export function MessagesClient() {
           id: uid(),
           role: "system",
           body: t.resident.requestCreated,
-          createdAt: new Date().toISOString(),
+          createdAt: demoNowIso(),
         },
       ]);
       setPendingReply(null);

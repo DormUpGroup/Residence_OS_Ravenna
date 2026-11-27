@@ -4,37 +4,47 @@ import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { Kanban, LayoutList, Plus, Sparkles, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
+  FileWarning,
+  Kanban,
+  LayoutList,
+  Plus,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
+import { ApplicationDetailDrawer } from "@/components/manage/applications/application-detail-drawer";
+import {
+  DocumentStatusBadge,
+  documentSummaryAriaLabel,
+} from "@/components/manage/applications/document-status";
 import { RoomTypeThumb } from "@/components/media/room-type-media";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  getApplicationDocChecklist,
+  summarizeDocChecklist,
+  type ApplicationDocItem,
+} from "@/lib/applicant";
+import {
   applicationStatusLabel,
-  findAvailableBeds,
   getBedContext,
-  suggestBedsForApplication,
 } from "@/lib/selectors";
 import type { Application, ApplicationStatus, Locale, ResidenceState } from "@/lib/types";
 import { APPLICATION_PIPELINE } from "@/lib/types";
-import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 type ViewMode = "table" | "kanban";
+type DocSort = "none" | "most" | "least";
 
 const selectClass =
   "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
-
-const ALL_STATUSES: ApplicationStatus[] = [
-  ...APPLICATION_PIPELINE,
-  "rejected",
-  "withdrawn",
-];
 
 function t(locale: Locale, itText: string, enText: string) {
   return locale === "it" ? itText : enText;
@@ -60,15 +70,18 @@ function roomTypeLabel(locale: Locale, type: "single" | "twin") {
 
 function ApplicationCard({
   application,
+  docItems,
   locale,
   state,
   onSelect,
 }: {
   application: Application;
+  docItems: ApplicationDocItem[];
   locale: Locale;
   state: ResidenceState;
   onSelect: (id: string) => void;
 }) {
+  const missingDocs = summarizeDocChecklist(docItems).missing;
   const applicant = applicantFor(state, application);
   const name = applicant
     ? `${applicant.firstName} ${applicant.lastName}`
@@ -89,9 +102,13 @@ function ApplicationCard({
             locale: locale === "it" ? it : enUS,
           })}
         </span>
-        {application.missingDocuments.length > 0 ? (
-          <Badge variant="warning" className="ml-auto">
-            {application.missingDocuments.length} docs
+        {missingDocs > 0 ? (
+          <Badge
+            variant="warning"
+            className="ml-auto"
+            aria-label={documentSummaryAriaLabel(locale, docItems)}
+          >
+            {t(locale, `${missingDocs} mancanti`, `${missingDocs} missing`)}
           </Badge>
         ) : null}
       </div>
@@ -118,8 +135,8 @@ function CreateApplicationModal({
     phone: "",
     nationality: "",
     preferredRoomType: "single" as "single" | "twin",
-    preferredMoveIn: "2026-09-01",
-    preferredMoveOut: "2027-06-30",
+    preferredMoveIn: DEFAULT_MOVE_IN,
+    preferredMoveOut: DEFAULT_MOVE_OUT,
     profileType: "student" as "student" | "professional",
     notes: "",
   });
@@ -154,8 +171,8 @@ function CreateApplicationModal({
       phone: "",
       nationality: "",
       preferredRoomType: "single",
-      preferredMoveIn: "2026-09-01",
-      preferredMoveOut: "2027-06-30",
+      preferredMoveIn: DEFAULT_MOVE_IN,
+      preferredMoveOut: DEFAULT_MOVE_OUT,
       profileType: "student",
       notes: "",
     });
@@ -179,7 +196,7 @@ function CreateApplicationModal({
               {t(locale, "Nuova candidatura", "New application")}
             </h2>
             <p className="text-xs text-[var(--muted)]">
-              {t(locale, "Record demo nel store condiviso", "Demo record in shared store")}
+              {t(locale, "Record candidatura", "Application record")}
             </p>
           </div>
           <Button type="button" size="icon" variant="ghost" onClick={onClose}>
@@ -299,347 +316,6 @@ function CreateApplicationModal({
   );
 }
 
-function ApplicationDetailDrawer({
-  applicationId,
-  open,
-  onClose,
-  locale,
-}: {
-  applicationId: string | null;
-  open: boolean;
-  onClose: () => void;
-  locale: Locale;
-}) {
-  const state = useResidenceStore();
-  const updateApplicationStatus = useResidenceStore((s) => s.updateApplicationStatus);
-  const assignBedToApplication = useResidenceStore((s) => s.assignBedToApplication);
-  const sendOffer = useResidenceStore((s) => s.sendOffer);
-  const verifyDepositForApplication = useResidenceStore((s) => s.verifyDepositForApplication);
-  const completeCheckIn = useResidenceStore((s) => s.completeCheckIn);
-  const confirmDemoContract = useResidenceStore((s) => s.confirmDemoContract);
-  const sendDocumentReminder = useResidenceStore((s) => s.sendDocumentReminder);
-  const approveApplicantDocuments = useResidenceStore((s) => s.approveApplicantDocuments);
-
-  const application = state.applications.find((a) => a.id === applicationId);
-  const applicant = application ? applicantFor(state, application) : undefined;
-
-  const [pickBedOverride, setPickBedOverride] = useState<string | null>(null);
-  const pickBedId = pickBedOverride ?? application?.assignedBedId ?? "";
-  const setPickBedId = (id: string) => setPickBedOverride(id);
-
-  const availableBeds = useMemo(() => {
-    if (!application) return [];
-    return findAvailableBeds(state, {
-      startDate: application.preferredMoveIn,
-      endDate: application.preferredMoveOut,
-      roomType: application.preferredRoomType,
-    });
-  }, [state, application]);
-
-  const suggestedBeds = useMemo(() => {
-    if (!applicationId) return [];
-    return suggestBedsForApplication(state, applicationId);
-  }, [state, applicationId]);
-
-  const relatedPayments = useMemo(() => {
-    if (!applicant) return [];
-    return state.payments.filter((p) => p.applicantId === applicant.id);
-  }, [state.payments, applicant]);
-
-  if (!application || !applicant) {
-    return (
-      <Drawer
-        open={open}
-        onClose={onClose}
-        title={t(locale, "Candidatura", "Application")}
-        widthClass="w-full max-w-lg"
-      >
-        <p className="text-sm text-[var(--muted)]">
-          {t(locale, "Record non trovato", "Record not found")}
-        </p>
-      </Drawer>
-    );
-  }
-
-  const dateLocale = locale === "it" ? it : enUS;
-  const title = `${applicant.firstName} ${applicant.lastName}`;
-
-  function handleStatusChange(status: ApplicationStatus) {
-    updateApplicationStatus(application!.id, status);
-    toast.success(t(locale, "Stato aggiornato", "Status updated"));
-  }
-
-  function handleAssignBed() {
-    if (!pickBedId) {
-      toast.error(t(locale, "Seleziona un posto letto", "Select a bed"));
-      return;
-    }
-    const ok = assignBedToApplication(application!.id, pickBedId);
-    if (ok) toast.success(t(locale, "Posto letto assegnato", "Bed assigned"));
-    else toast.error(t(locale, "Conflitto sulla disponibilità", "Availability conflict"));
-  }
-
-  function handleSendOffer() {
-    const ok = sendOffer(application!.id);
-    if (ok) toast.success(t(locale, "Offerta inviata", "Offer sent"));
-    else toast.error(t(locale, "Assegna un letto prima", "Assign a bed first"));
-  }
-
-  function handleVerifyDeposit() {
-    verifyDepositForApplication(application!.id);
-    toast.success(t(locale, "Deposito verificato", "Deposit verified"));
-  }
-
-  function handleCheckIn() {
-    const ok = completeCheckIn(application!.id);
-    if (ok) toast.success(t(locale, "Check-in completato", "Check-in completed"));
-    else toast.error(t(locale, "Impossibile completare il check-in", "Cannot complete check-in"));
-  }
-
-  function handleConfirmContract() {
-    const ok = confirmDemoContract(application!.id);
-    if (ok) toast.success(t(locale, "Contratto demo confermato", "Demo contract confirmed"));
-    else toast.error(t(locale, "Il contratto non è ancora pronto", "Contract is not ready yet"));
-  }
-
-  function handleReminder() {
-    const ok = sendDocumentReminder(application!.id);
-    if (ok) toast.success(t(locale, "Promemoria inviato", "Reminder sent"));
-    else toast.error(t(locale, "Nessun documento mancante", "No missing documents"));
-  }
-
-  function handleApproveDocs() {
-    const count = approveApplicantDocuments(applicant!.id);
-    if (count > 0) toast.success(t(locale, "Documenti approvati", "Documents approved"));
-    else toast.error(t(locale, "Nessun documento in revisione", "No documents in review"));
-  }
-
-  return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={applicationStatusLabel(application.status, locale)}
-      widthClass="w-full max-w-lg"
-    >
-      <div className="space-y-5">
-        <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Contatti", "Contact")}
-          </h3>
-          <dl className="grid gap-1 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">Email</dt>
-              <dd>{applicant.email}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Telefono", "Phone")}</dt>
-              <dd>{applicant.phone}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Nazionalità", "Nationality")}</dt>
-              <dd>{applicant.nationality}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Lingua", "Language")}</dt>
-              <dd>{applicant.preferredLanguage === "it" ? "Italiano" : "English"}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Profilo", "Profile")}</dt>
-              <dd>
-                {applicant.profileType === "student"
-                  ? t(locale, "Studente", "Student")
-                  : t(locale, "Professionista", "Professional")}
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Alloggio", "Accommodation")}
-          </h3>
-          <RoomTypeThumb
-            roomType={
-              (pickBedId ? getBedContext(state, pickBedId)?.room?.type : undefined) ??
-              application.preferredRoomType
-            }
-            locale={locale}
-          />
-          <dl className="grid gap-1 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Tipo camera", "Room type")}</dt>
-              <dd>{roomTypeLabel(locale, application.preferredRoomType)}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Date", "Dates")}</dt>
-              <dd>
-                {format(parseISO(application.preferredMoveIn), "d MMM yyyy", { locale: dateLocale })}
-                {" → "}
-                {format(parseISO(application.preferredMoveOut), "d MMM yyyy", { locale: dateLocale })}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-[var(--muted)]">{t(locale, "Letto assegnato", "Assigned bed")}</dt>
-              <dd className="text-right">{bedLabel(state, application.assignedBedId)}</dd>
-            </div>
-          </dl>
-        </section>
-
-        {application.missingDocuments.length > 0 ? (
-          <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-              {t(locale, "Documenti mancanti", "Missing documents")}
-            </h3>
-            <ul className="flex flex-wrap gap-1.5">
-              {application.missingDocuments.map((doc) => (
-                <Badge key={doc} variant="warning">
-                  {doc}
-                </Badge>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {(application.notes || applicant.notes) && (
-          <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-              Note
-            </h3>
-            <p className="text-sm text-[var(--foreground)]">
-              {application.notes || applicant.notes}
-            </p>
-          </section>
-        )}
-
-        <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Cronologia", "Timeline")}
-          </h3>
-          <ul className="max-h-40 space-y-2 overflow-y-auto text-xs">
-            {[...application.timeline].reverse().map((ev) => (
-              <li key={ev.id} className="rounded-md border border-[var(--border)] px-2 py-1.5">
-                <div className="font-medium">{ev.label}</div>
-                <div className="text-[var(--muted)]">
-                  {ev.actor} · {format(parseISO(ev.at), "d MMM yyyy HH:mm", { locale: dateLocale })}
-                </div>
-                {ev.detail ? <div className="text-[var(--muted)]">{ev.detail}</div> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {relatedPayments.length > 0 ? (
-          <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-              {t(locale, "Pagamenti collegati", "Related payments")}
-            </h3>
-            <ul className="space-y-1.5 text-sm">
-              {relatedPayments.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] px-2 py-1.5"
-                >
-                  <span>
-                    {p.type} · {formatEuro(p.amount, locale)}
-                  </span>
-                  <StatusBadge value={p.status} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        <section className="space-y-3 rounded-md border border-[var(--border)] bg-[var(--surface-muted)]/50 p-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Azioni", "Actions")}
-          </h3>
-
-          <label className="block space-y-1 text-xs">
-            <span className="text-[var(--muted)]">{t(locale, "Cambia stato", "Change status")}</span>
-            <select
-              className={selectClass}
-              value={application.status}
-              onChange={(e) => handleStatusChange(e.target.value as ApplicationStatus)}
-            >
-              {ALL_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {applicationStatusLabel(s, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="space-y-2">
-            <span className="text-xs text-[var(--muted)]">
-              {t(locale, "Posto letto disponibile", "Available bed")}
-            </span>
-            <select
-              className={selectClass}
-              value={pickBedId}
-              onChange={(e) => setPickBedId(e.target.value)}
-            >
-              <option value="">—</option>
-              {availableBeds.map((bed) => (
-                <option key={bed.id} value={bed.id}>
-                  {bedLabel(state, bed.id)}
-                </option>
-              ))}
-            </select>
-            <Button type="button" variant="secondary" size="sm" onClick={handleAssignBed}>
-              {t(locale, "Assegna letto", "Assign bed")}
-            </Button>
-          </div>
-
-          {suggestedBeds.length > 0 ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--foreground)]">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                {t(locale, "Suggerimenti AI letti", "AI bed suggestions")}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {suggestedBeds.map((bed) => (
-                  <Button
-                    key={bed.id}
-                    type="button"
-                    size="sm"
-                    variant={pickBedId === bed.id ? "default" : "outline"}
-                    onClick={() => setPickBedId(bed.id)}
-                  >
-                    {bedLabel(state, bed.id)}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="button" size="sm" onClick={handleSendOffer}>
-              {t(locale, "Invia offerta", "Send offer")}
-            </Button>
-            <Button type="button" size="sm" variant="secondary" onClick={handleApproveDocs}>
-              {t(locale, "Approva documenti", "Approve documents")}
-            </Button>
-            <Button type="button" size="sm" variant="secondary" onClick={handleVerifyDeposit}>
-              {t(locale, "Verifica deposito", "Verify deposit")}
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={handleConfirmContract}>
-              {t(locale, "Conferma contratto", "Confirm contract")}
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={handleCheckIn}>
-              {t(locale, "Completa check-in", "Complete check-in")}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={handleReminder}>
-              <Sparkles className="h-3.5 w-3.5" />
-              {t(locale, "Promemoria documenti", "Document reminder")}
-            </Button>
-          </div>
-        </section>
-      </div>
-    </Drawer>
-  );
-}
-
 function ApplicationsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -649,6 +325,8 @@ function ApplicationsPageContent() {
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [missingOnly, setMissingOnly] = useState(false);
+  const [docSort, setDocSort] = useState<DocSort>("none");
 
   const dateLocale = locale === "it" ? it : enUS;
 
@@ -684,16 +362,48 @@ function ApplicationsPageContent() {
     [state.applications],
   );
 
+  const docItemsById = useMemo(() => {
+    const map = new Map<string, ApplicationDocItem[]>();
+    for (const app of state.applications) {
+      map.set(app.id, getApplicationDocChecklist(state, app));
+    }
+    return map;
+    // `state` is the whole store object; only applications and documents feed the checklist.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.applications, state.documents]);
+
+  const missingCount = useCallback(
+    (id: string) => summarizeDocChecklist(docItemsById.get(id) ?? []).missing,
+    [docItemsById],
+  );
+  const appsWithMissing = pipelineApps.filter((a) => missingCount(a.id) > 0).length;
+
+  const filteredApps = useMemo(
+    () => (missingOnly ? pipelineApps.filter((a) => missingCount(a.id) > 0) : pipelineApps),
+    [pipelineApps, missingOnly, missingCount],
+  );
+
+  // Most missing first; ties keep the pipeline order (Array.sort is stable).
+  const tableApps = useMemo(() => {
+    if (docSort === "none") return filteredApps;
+    const dir = docSort === "most" ? -1 : 1;
+    return [...filteredApps].sort((a, b) => dir * (missingCount(a.id) - missingCount(b.id)));
+  }, [filteredApps, docSort, missingCount]);
+
   const byStatus = useMemo(() => {
     const map = new Map<ApplicationStatus, Application[]>();
     for (const status of APPLICATION_PIPELINE) {
       map.set(status, []);
     }
-    for (const app of pipelineApps) {
+    for (const app of filteredApps) {
       map.get(app.status)?.push(app);
     }
     return map;
-  }, [pipelineApps]);
+  }, [filteredApps]);
+
+  const cycleDocSort = () =>
+    setDocSort((v) => (v === "none" ? "most" : v === "most" ? "least" : "none"));
+  const SortIcon = docSort === "most" ? ArrowDown : docSort === "least" ? ArrowUp : ChevronsUpDown;
 
   return (
     <>
@@ -701,8 +411,8 @@ function ApplicationsPageContent() {
         title={t(locale, "Candidature", "Applications")}
         description={t(
           locale,
-          "Pipeline admissionale — tabella e kanban sui dati demo",
-          "Admission pipeline — table and kanban on demo data",
+          "Pipeline admissionale — tabella e kanban",
+          "Admission pipeline — table and kanban",
         )}
         crumbs={[
           { label: "Residence OS", href: "/" },
@@ -733,6 +443,17 @@ function ApplicationsPageContent() {
                 Kanban
               </Button>
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={missingOnly ? "default" : "outline"}
+              onClick={() => setMissingOnly((v) => !v)}
+              aria-pressed={missingOnly}
+            >
+              <FileWarning className="h-3.5 w-3.5" />
+              {t(locale, "Doc mancanti", "Missing docs")}
+              <span className="tabular-nums opacity-80">{appsWithMissing}</span>
+            </Button>
             <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               {t(locale, "Nuova", "New")}
@@ -755,11 +476,30 @@ function ApplicationsPageContent() {
                     {t(locale, "Nazionalità", "Nationality")}
                   </th>
                   <th className="px-3 py-2 font-medium">{t(locale, "Letto", "Assigned bed")}</th>
-                  <th className="px-3 py-2 font-medium">{t(locale, "Doc", "Missing docs")}</th>
+                  <th
+                    className="px-3 py-2 font-medium"
+                    aria-sort={
+                      docSort === "most" ? "descending" : docSort === "least" ? "ascending" : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={cycleDocSort}
+                      className="inline-flex items-center gap-1 rounded uppercase tracking-wide hover:text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      title={t(
+                        locale,
+                        "Ordina per documenti mancanti",
+                        "Sort by missing documents",
+                      )}
+                    >
+                      {t(locale, "Doc mancanti", "Missing docs")}
+                      <SortIcon className="h-3 w-3" aria-hidden />
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {pipelineApps.map((app) => {
+                {tableApps.map((app) => {
                   const applicant = applicantFor(state, app);
                   const name = applicant
                     ? `${applicant.firstName} ${applicant.lastName}`
@@ -767,7 +507,7 @@ function ApplicationsPageContent() {
                   return (
                     <tr
                       key={app.id}
-                      className="cursor-pointer border-b border-[var(--border)] hover:bg-[var(--surface-muted)]"
+                      className="h-12 cursor-pointer whitespace-nowrap border-b border-[var(--border)] hover:bg-[var(--surface-muted)]"
                       onClick={() => openApplication(app.id)}
                     >
                       <td className="px-3 py-2.5 font-medium">{name}</td>
@@ -783,20 +523,25 @@ function ApplicationsPageContent() {
                       <td className="px-3 py-2.5">{applicant?.nationality ?? "—"}</td>
                       <td className="px-3 py-2.5 text-xs">{bedLabel(state, app.assignedBedId)}</td>
                       <td className="px-3 py-2.5">
-                        {app.missingDocuments.length ? (
-                          <Badge variant="warning">{app.missingDocuments.join(", ")}</Badge>
-                        ) : (
-                          <span className="text-[var(--muted)]">—</span>
-                        )}
+                        <DocumentStatusBadge
+                          items={docItemsById.get(app.id) ?? []}
+                          locale={locale}
+                        />
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            {pipelineApps.length === 0 ? (
+            {tableApps.length === 0 ? (
               <p className="p-4 text-center text-sm text-[var(--muted)]">
-                {t(locale, "Nessuna candidatura in pipeline", "No applications in pipeline")}
+                {missingOnly
+                  ? t(
+                      locale,
+                      "Nessuna candidatura con documenti mancanti",
+                      "No applications with missing documents",
+                    )
+                  : t(locale, "Nessuna candidatura in pipeline", "No applications in pipeline")}
               </p>
             ) : null}
           </div>
@@ -821,6 +566,7 @@ function ApplicationsPageContent() {
                         <ApplicationCard
                           key={app.id}
                           application={app}
+                          docItems={docItemsById.get(app.id) ?? []}
                           locale={locale}
                           state={state}
                           onSelect={openApplication}
@@ -882,6 +628,9 @@ function ApplicationsPageContent() {
     </>
   );
 }
+
+const DEFAULT_MOVE_IN = "2027-09-01";
+const DEFAULT_MOVE_OUT = "2028-06-30";
 
 export default function ApplicationsPage() {
   return (

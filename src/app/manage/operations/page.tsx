@@ -27,6 +27,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { localizeContent } from "@/lib/i18n/content";
 
 const selectClass =
   "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
@@ -241,7 +242,7 @@ function TaskDetailDrawer({
       onClose={onClose}
       title={task.title}
       description={categoryLabel(locale, task.category)}
-      widthClass="w-full max-w-lg"
+      widthClass="w-[min(92vw,56rem)]"
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
@@ -310,7 +311,7 @@ function TaskDetailDrawer({
                       className="mt-0.5"
                     />
                     <span className={cn(item.done && "text-[var(--muted)] line-through")}>
-                      {item.label}
+                      {localizeContent(locale, item.label)}
                     </span>
                   </label>
                 </li>
@@ -511,8 +512,8 @@ export default function ManageOperationsPage() {
         title={t(locale, "Operazioni", "Operations")}
         description={t(
           locale,
-          "Attività interne e richieste manutenzione — store condiviso demo.",
-          "Internal tasks and maintenance requests — shared demo store.",
+          "Attività interne e richieste manutenzione.",
+          "Internal tasks and maintenance requests.",
         )}
         crumbs={[
           { label: "Residence OS", href: "/" },
@@ -639,6 +640,7 @@ export default function ManageOperationsPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title={t(locale, "Nuova attività", "New task")}
+        widthClass="w-[min(92vw,40rem)]"
       >
         <CreateTaskForm locale={locale} onClose={() => setCreateOpen(false)} />
       </Drawer>

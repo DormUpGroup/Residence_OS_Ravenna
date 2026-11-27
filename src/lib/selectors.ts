@@ -14,9 +14,10 @@ import type {
   Reservation,
   RoomType,
 } from "@/lib/types";
+import { DEMO_TODAY, demoDateIso } from "@/lib/demo-clock";
 
 export function selectOverviewMetrics(state: ResidenceState) {
-  const today = startOfDay(new Date("2025-11-25"));
+  const today = DEMO_TODAY;
   const occupied = state.beds.filter((b) => b.status === "occupied").length;
   const available = state.beds.filter((b) => b.status === "available").length;
   const unanswered = state.conversations.reduce((sum, c) => sum + c.unreadCount, 0);
@@ -72,7 +73,7 @@ export function selectOverviewMetrics(state: ResidenceState) {
         p.type === "rent" &&
         p.status === "paid" &&
         p.paidAt &&
-        p.paidAt.startsWith("2025-11"),
+        p.paidAt >= demoDateIso(-30),
     )
     .reduce((sum, p) => sum + p.amount, 0);
 
@@ -205,12 +206,23 @@ export function nextDays(from: Date, days: number) {
   return Array.from({ length: days }, (_, i) => addDays(from, i));
 }
 
+export type BedDayStatus =
+  | "occupied"
+  | "available"
+  | "reserved"
+  | "pending"
+  | "maintenance"
+  | "departing";
+
+const DEPARTURE_WINDOW_DAYS = 14;
+
 export function isBedOccupiedOnDate(
   state: ResidenceState,
   bed: Bed,
   date: Date,
-) {
-  if (bed.status === "maintenance") return "maintenance" as const;
+): BedDayStatus {
+  if (bed.status === "maintenance") return "maintenance";
+
   const resident = state.residents.find(
     (r) => r.bedId === bed.id && r.status !== "alumni",
   );
@@ -221,7 +233,11 @@ export function isBedOccupiedOnDate(
       end: parseISO(resident.moveOut),
     })
   ) {
-    return "occupied" as const;
+    const daysToOut = differenceInCalendarDays(parseISO(resident.moveOut), date);
+    if (daysToOut >= 0 && daysToOut <= DEPARTURE_WINDOW_DAYS) {
+      return "departing";
+    }
+    return "occupied";
   }
   const reservation = state.reservations.find(
     (r) =>
@@ -233,9 +249,117 @@ export function isBedOccupiedOnDate(
       }),
   );
   if (reservation) {
-    return reservation.status === "confirmed" ? ("reserved" as const) : ("pending" as const);
+    return reservation.status === "confirmed" ? "reserved" : "pending";
   }
-  return "available" as const;
+  return "available";
+}
+
+export function occupancyMetricsOnDate(state: ResidenceState, date: Date) {
+  const counts = {
+    total: state.beds.length,
+    occupied: 0,
+    available: 0,
+    reserved: 0,
+    pending: 0,
+    maintenance: 0,
+    departing: 0,
+  };
+  for (const bed of state.beds) {
+    const status = isBedOccupiedOnDate(state, bed, date);
+    if (status === "occupied" || status === "departing") counts.occupied += 1;
+    if (status === "available") counts.available += 1;
+    if (status === "reserved" || status === "pending") counts.reserved += 1;
+    if (status === "pending") counts.pending += 1;
+    if (status === "maintenance") counts.maintenance += 1;
+    if (status === "departing") counts.departing += 1;
+  }
+  const occupancyRate = counts.total
+    ? Math.round((counts.occupied / counts.total) * 100)
+    : 0;
+
+  const day = startOfDay(date);
+  const upcomingArrivals = state.reservations.filter((r) => {
+    if (r.status === "cancelled" || r.status === "expired") return false;
+    const start = parseISO(r.startDate);
+    return (
+      !isBefore(start, day) && differenceInCalendarDays(start, day) <= 45
+    );
+  });
+  const upcomingDepartures = state.residents.filter((r) => {
+    const end = parseISO(r.moveOut);
+    return (
+      (r.status === "active" || r.status === "leaving") &&
+      !isBefore(end, day) &&
+      differenceInCalendarDays(end, day) <= 60
+    );
+  });
+
+  return {
+    ...counts,
+    occupancyRate,
+    upcomingArrivals: upcomingArrivals.length,
+    upcomingDepartures: upcomingDepartures.length,
+    arrivalList: upcomingArrivals,
+    departureList: upcomingDepartures,
+  };
+}
+
+export type ApartmentMapKind = "type1" | "type2";
+
+export function apartmentMapKind(
+  state: ResidenceState,
+  apartmentId: string,
+): ApartmentMapKind {
+  const rooms = state.rooms.filter((r) => r.apartmentId === apartmentId);
+  return rooms.some((r) => r.type === "twin") ? "type2" : "type1";
+}
+
+export function apartmentMapSnapshot(state: ResidenceState, date: Date) {
+  return [...state.apartments]
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((apartment) => {
+      const rooms = state.rooms
+        .filter((r) => r.apartmentId === apartment.id)
+        .sort((a, b) => a.code.localeCompare(b.code));
+      const roomBlocks = rooms.map((room) => {
+        const beds = state.beds
+          .filter((b) => b.roomId === room.id)
+          .sort((a, b) => a.code.localeCompare(b.code))
+          .map((bed) => {
+            const status = isBedOccupiedOnDate(state, bed, date);
+            const resident =
+              state.residents.find(
+                (r) => r.bedId === bed.id && r.status !== "alumni",
+              ) ??
+              (bed.residentId
+                ? state.residents.find((r) => r.id === bed.residentId)
+                : undefined);
+            const activeReservation = state.reservations.find(
+              (r) =>
+                r.bedId === bed.id &&
+                (r.status === "confirmed" || r.status === "pending") &&
+                isWithinInterval(date, {
+                  start: parseISO(r.startDate),
+                  end: parseISO(r.endDate),
+                }),
+            );
+            return { bed, status, resident, activeReservation };
+          });
+        return { room, beds };
+      });
+      const flatBeds = roomBlocks.flatMap((rb) => rb.beds);
+      const occupiedCount = flatBeds.filter(
+        (b) => b.status === "occupied" || b.status === "departing",
+      ).length;
+      return {
+        apartment,
+        kind: apartmentMapKind(state, apartment.id),
+        rooms: roomBlocks,
+        beds: flatBeds,
+        occupied: occupiedCount,
+        total: flatBeds.length,
+      };
+    });
 }
 
 export function draftAiReply(opts: {
@@ -252,10 +376,11 @@ export function draftAiReply(opts: {
 
 export function draftDailyBriefing(state: ResidenceState, locale: "it" | "en") {
   const m = selectOverviewMetrics(state);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (locale === "it") {
-    return `Oggi a Via Marconi: occupazione ${m.occupied}/${m.totalBeds} (${m.occupancyRate}%). ${m.pendingApplications} candidature in pipeline, ${m.unansweredMessages} messaggi non letti, ${m.openMaintenance} manutenzioni aperte. Priorità: ${m.pendingDeposits} depositi in attesa e ${m.upcomingArrivals} arrivi imminenti.`;
+    return `Oggi a Via Marconi: occupazione ${m.occupied}/${m.totalBeds} (${m.occupancyRate}%). ${plural(m.pendingApplications, "candidatura", "candidature")} in pipeline, ${plural(m.unansweredMessages, "messaggio non letto", "messaggi non letti")}, ${plural(m.openMaintenance, "manutenzione aperta", "manutenzioni aperte")}. Priorità: ${plural(m.pendingDeposits, "deposito in attesa", "depositi in attesa")} e ${plural(m.upcomingArrivals, "arrivo imminente", "arrivi imminenti")}.`;
   }
-  return `Today at Via Marconi: occupancy ${m.occupied}/${m.totalBeds} (${m.occupancyRate}%). ${m.pendingApplications} applications in pipeline, ${m.unansweredMessages} unread messages, ${m.openMaintenance} open maintenance tickets. Priorities: ${m.pendingDeposits} pending deposits and ${m.upcomingArrivals} upcoming arrivals.`;
+  return `Today at Via Marconi: occupancy ${m.occupied}/${m.totalBeds} (${m.occupancyRate}%). ${plural(m.pendingApplications, "application", "applications")} in pipeline, ${plural(m.unansweredMessages, "unread message", "unread messages")}, ${plural(m.openMaintenance, "open maintenance ticket", "open maintenance tickets")}. Priorities: ${plural(m.pendingDeposits, "pending deposit", "pending deposits")} and ${plural(m.upcomingArrivals, "upcoming arrival", "upcoming arrivals")}.`;
 }
 
 export function suggestBedsForApplication(

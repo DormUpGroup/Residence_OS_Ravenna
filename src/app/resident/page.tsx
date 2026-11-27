@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuickAction } from "@/components/resident/quick-action";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getRoomPreview } from "@/lib/property-media";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
@@ -44,6 +45,7 @@ export default function ResidentHomePage() {
     announcements,
   } = ctx;
   const announcement = announcements[0];
+  const roomPreview = getRoomPreview(room?.type ?? "single");
 
   const actions: string[] = [];
   if (nextRent) {
@@ -63,140 +65,142 @@ export default function ResidentHomePage() {
   }
 
   return (
-    <div className="space-y-5">
-      <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-        <div className="relative h-[168px] bg-[var(--surface-muted)]">
+    <div className="space-y-5 md:space-y-6">
+      <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(220px,0.85fr)]">
+        <div className="relative h-[168px] bg-[var(--surface-muted)] md:h-full md:min-h-[240px]">
           <PropertyPhoto
-            id="property-hero"
+            id={roomPreview.id}
             locale={locale}
-            sizes="(max-width: 768px) 100vw, 512px"
+            sizes="(max-width: 768px) 100vw, 720px"
             preload
-            className="object-[center_40%]"
+            className="object-center"
           />
-          <div className="absolute inset-x-0 bottom-0 bg-[var(--brand-charcoal)] px-4 py-2.5 text-white">
+          <div className="absolute inset-x-0 bottom-0 bg-[var(--brand-charcoal)] px-4 py-2.5 text-white md:px-5 md:py-3">
             <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/75">
               {property.shortName}
             </p>
-            <h1 className="text-lg font-semibold tracking-tight">
+            <h1 className="text-lg font-semibold tracking-tight md:text-xl">
               {t.resident.welcome}, {resident.firstName}
             </h1>
-            <p className="text-xs text-white/80">
+            <p className="text-xs text-white/80 md:text-sm">
               {apartment?.code} · {room?.code}
               {room?.type === "twin" && bed ? ` · ${bed.code}` : ""}
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-px border-t border-[var(--border)] bg-[var(--border)]">
-          <div className="bg-[var(--surface)] p-3">
+        <div className="grid grid-cols-2 gap-px border-t border-[var(--border)] bg-[var(--border)] md:grid-cols-1 md:border-l md:border-t-0">
+          <div className="bg-[var(--surface)] p-3 md:flex md:flex-1 md:flex-col md:justify-center md:p-5">
             <div className="text-[11px] text-[var(--muted)]">{t.resident.contractEnds}</div>
-            <div className="mt-0.5 text-sm font-semibold">
+            <div className="mt-0.5 text-sm font-semibold md:text-base">
               {contract
                 ? format(parseISO(contract.endDate), "d MMM yyyy", { locale: dateLocale })
                 : "—"}
             </div>
           </div>
-          <div className="bg-[var(--surface)] p-3">
+          <div className="bg-[var(--surface)] p-3 md:flex md:flex-1 md:flex-col md:justify-center md:p-5">
             <div className="text-[11px] text-[var(--muted)]">{t.resident.nextRent}</div>
-            <div className="mt-0.5 text-sm font-semibold tabular-nums">
+            <div className="mt-0.5 text-sm font-semibold tabular-nums md:text-base">
               {nextRent ? formatEuro(nextRent.amount, locale) : t.resident.none}
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">{t.resident.outstandingActions}</h2>
-        {actions.length === 0 ? (
-          <Card>
-            <CardContent className="py-3 text-sm text-[var(--muted)]">
-              {locale === "it" ? "Tutto in ordine per ora." : "All clear for now."}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {actions.map((item) => (
-              <div
-                key={item}
-                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm"
-              >
-                {item}
+          {outstanding.length > 0 ? (
+            <div className="col-span-2 bg-[var(--surface)] p-3 md:col-span-1 md:flex md:flex-1 md:flex-col md:justify-center md:p-5">
+              <div className="text-[11px] text-[var(--muted)]">{t.resident.outstandingBalance}</div>
+              <div className="mt-0.5 text-sm font-semibold tabular-nums md:text-base">
+                {formatEuro(ctx.outstandingBalance, locale)}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="grid gap-2 sm:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardDescription>{t.resident.latestAnnouncement}</CardDescription>
-            <CardTitle className="text-base">
-              {announcement?.title ?? t.resident.emptyAnnouncements}
-            </CardTitle>
-          </CardHeader>
-          {announcement ? (
-            <CardContent className="space-y-2">
-              <p className="line-clamp-3 text-sm text-[var(--muted)]">{announcement.body}</p>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/resident/announcements">{t.nav.announcements}</Link>
-              </Button>
-            </CardContent>
+            </div>
           ) : null}
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardDescription>{t.resident.activeRequest}</CardDescription>
-            <CardTitle className="text-base">
-              {activeMaintenance?.title ?? t.resident.noActiveRequest}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {activeMaintenance ? (
-              <>
-                <Badge>{t.maintenanceStatus[activeMaintenance.status]}</Badge>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/resident/requests">{t.nav.requests}</Link>
-                </Button>
-              </>
-            ) : (
-              <Button asChild size="sm">
-                <Link href="/resident/requests">{t.resident.reportProblem}</Link>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">{t.resident.quickActions}</h2>
-        <div className="grid gap-2">
-          <QuickAction href="/resident/requests" icon={Wrench} label={t.resident.reportProblem} />
-          <QuickAction href="/resident/messages?tab=assistant" icon={Headphones} label={t.resident.askAssistant} />
-          <QuickAction href="/resident/payments" icon={Banknote} label={t.resident.viewPayments} />
-          <QuickAction href="/resident/documents" icon={FileText} label={t.resident.viewDocuments} />
-          <QuickAction href="/resident/renewal" icon={CalendarRange} label={t.resident.extendStay} />
-          <QuickAction href="/resident/messages" icon={MessageCircle} label={t.resident.contactReception} />
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="secondary" size="sm">
-          <Link href="/resident/accommodation">{t.resident.myAccommodation}</Link>
-        </Button>
-        <Button asChild variant="secondary" size="sm">
-          <Link href="/resident/guide">{t.nav.guide}</Link>
-        </Button>
-      </div>
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)] md:items-start md:gap-6">
+        <div className="space-y-5 md:space-y-6">
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold">{t.resident.outstandingActions}</h2>
+            {actions.length === 0 ? (
+              <Card>
+                <CardContent className="py-3 text-sm text-[var(--muted)]">
+                  {locale === "it" ? "Tutto in ordine per ora." : "All clear for now."}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-2">
+                {actions.map((item) => (
+                  <div
+                    key={item}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm"
+                  >
+                    {item}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-      {outstanding.length > 0 ? (
-        <p className="text-xs text-[var(--muted)]">
-          {t.resident.outstandingBalance}:{" "}
-          <span className="font-medium text-[var(--foreground)]">
-            {formatEuro(ctx.outstandingBalance, locale)}
-          </span>
-        </p>
-      ) : null}
+          <section className="grid gap-2 sm:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardDescription>{t.resident.latestAnnouncement}</CardDescription>
+                <CardTitle className="text-base">
+                  {announcement?.title ?? t.resident.emptyAnnouncements}
+                </CardTitle>
+              </CardHeader>
+              {announcement ? (
+                <CardContent className="space-y-2">
+                  <p className="line-clamp-3 text-sm text-[var(--muted)]">{announcement.body}</p>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/resident/announcements">{t.nav.announcements}</Link>
+                  </Button>
+                </CardContent>
+              ) : null}
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardDescription>{t.resident.activeRequest}</CardDescription>
+                <CardTitle className="text-base">
+                  {activeMaintenance?.title ?? t.resident.noActiveRequest}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {activeMaintenance ? (
+                  <>
+                    <Badge>{t.maintenanceStatus[activeMaintenance.status]}</Badge>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href="/resident/requests">{t.nav.requests}</Link>
+                    </Button>
+                  </>
+                ) : (
+                  <Button asChild size="sm">
+                    <Link href="/resident/requests">{t.resident.reportProblem}</Link>
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          </section>
+        </div>
+
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">{t.resident.quickActions}</h2>
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
+            <QuickAction href="/resident/requests" icon={Wrench} label={t.resident.reportProblem} />
+            <QuickAction href="/resident/messages?tab=assistant" icon={Headphones} label={t.resident.askAssistant} />
+            <QuickAction href="/resident/payments" icon={Banknote} label={t.resident.viewPayments} />
+            <QuickAction href="/resident/documents" icon={FileText} label={t.resident.viewDocuments} />
+            <QuickAction href="/resident/renewal" icon={CalendarRange} label={t.resident.extendStay} />
+            <QuickAction href="/resident/messages" icon={MessageCircle} label={t.resident.contactReception} />
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/resident/accommodation">{t.resident.myAccommodation}</Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/resident/guide">{t.nav.guide}</Link>
+            </Button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

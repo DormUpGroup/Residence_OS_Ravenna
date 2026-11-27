@@ -1,4 +1,5 @@
 import type { Locale, MaintenanceCategory, RoomType } from "@/lib/types";
+import { DEMO_TODAY } from "@/lib/demo-clock";
 
 /** Fixed WordPress inquiry used by the integration simulator. */
 export const ERASMUS_INQUIRY =
@@ -69,7 +70,7 @@ export function detectLanguage(text: string): Locale {
   return itHits > enHits ? "it" : "en";
 }
 
-export function extractInquiry(text: string, now = new Date()): InquiryExtraction {
+export function extractInquiry(text: string, now = DEMO_TODAY): InquiryExtraction {
   const language = detectLanguage(text);
   const profileType = /erasmus|student|studente|universit/i.test(text)
     ? "student"
@@ -95,9 +96,10 @@ export function extractInquiry(text: string, now = new Date()): InquiryExtractio
   const city = /ravenna/i.test(text) ? "Ravenna" : null;
   const roomLabel = roomType === "single" ? "singola" : roomType === "twin" ? "doppia" : "non indicata";
   const roomLabelEn = roomType ?? "unspecified";
+  const nb = "\u00A0";
   const summary = {
-    it: `Lingua ${language === "it" ? "italiana" : "inglese"}. Profilo ${profileType === "student" ? "studente" : profileType === "professional" ? "professionista" : "non indicato"}${program ? ` (${program})` : ""}. Camera ${roomLabel}. ${city ? `Città: ${city}. ` : ""}${moveIn ? `Ingresso ${moveIn}` : "Ingresso non indicato"}${moveOut ? `, uscita ${moveOut}` : ""}.`,
-    en: `Language ${language === "it" ? "Italian" : "English"}. Profile ${profileType ?? "unspecified"}${program ? ` (${program})` : ""}. Room ${roomLabelEn}. ${city ? `City: ${city}. ` : ""}${moveIn ? `Move-in ${moveIn}` : "Move-in not stated"}${moveOut ? `, move-out ${moveOut}` : ""}.`,
+    it: `Lingua ${language === "it" ? "italiana" : "inglese"}. Profilo ${profileType === "student" ? "studente" : profileType === "professional" ? "professionista" : "non indicato"}${program ? ` (${program})` : ""}. Camera ${roomLabel}. ${city ? `Città: ${city}. ` : ""}${moveIn ? `Ingresso${nb}${moveIn}` : "Ingresso non indicato"}${moveOut ? `, uscita${nb}${moveOut}` : ""}.`,
+    en: `Language ${language === "it" ? "Italian" : "English"}. Profile ${profileType ?? "unspecified"}${program ? ` (${program})` : ""}. Room ${roomLabelEn}. ${city ? `City: ${city}. ` : ""}${moveIn ? `Move-in${nb}${moveIn}` : "Move-in not stated"}${moveOut ? `, move-out${nb}${moveOut}` : ""}.`,
   };
   return { language, profileType, program, roomType, moveIn, moveOut, city, summary };
 }
@@ -162,11 +164,13 @@ export function draftAccommodationReply(opts: {
     return `Hello ${opts.name},\n\nwe do not currently have a free ${room} room for the dates you asked about at Via Marconi. We can look at different dates or another room type if that helps.\n\nKind regards,\nVia Marconi Secretariat\nRavimm S.p.A.`;
   }
   const period =
-    opts.moveIn && opts.moveOut ? `${opts.moveIn} → ${opts.moveOut}` : "";
+    opts.moveIn && opts.moveOut ? `${opts.moveIn}\u00A0→\u00A0${opts.moveOut}` : "";
+  const rentIt = opts.rentLabel ? `${opts.rentLabel}\u00A0al\u00A0mese` : "";
+  const rentEn = opts.rentLabel ? `${opts.rentLabel}\u00A0per\u00A0month` : "";
   if (opts.locale === "it") {
-    return `Buongiorno ${opts.name},\n\nabbiamo una camera ${room} disponibile${period ? ` per il periodo ${period}` : ""}: ${opts.bedLabel}${opts.rentLabel ? `, canone ${opts.rentLabel} al mese` : ""}. Se confermi, ti inviamo l'offerta formale di alloggio.\n\nCordiali saluti,\nSegreteria Via Marconi\nRavimm S.p.A.`;
+    return `Buongiorno ${opts.name},\n\nper ${period || "le date richieste"} è libera una camera ${room}: ${opts.bedLabel}.\nIl canone è ${rentIt || "da confermare"}.\nSe confermi, ti inviamo l'offerta formale di alloggio.\n\nCordiali saluti,\nSegreteria Via Marconi\nRavimm S.p.A.`;
   }
-  return `Hello ${opts.name},\n\nwe have a ${room} room available${period ? ` for ${period}` : ""}: ${opts.bedLabel}${opts.rentLabel ? `, rent ${opts.rentLabel} per month` : ""}. If you would like it, we will send the formal accommodation offer.\n\nKind regards,\nVia Marconi Secretariat\nRavimm S.p.A.`;
+  return `Hello ${opts.name},\n\nA ${room} room is available for ${period || "the dates you asked about"}: ${opts.bedLabel}.\nThe rent is ${rentEn || "to be confirmed"}.\nIf you would like it, we will send the formal accommodation offer.\n\nKind regards,\nVia Marconi Secretariat\nRavimm S.p.A.`;
 }
 
 export function draftSentOfferMessage(opts: {
@@ -178,9 +182,9 @@ export function draftSentOfferMessage(opts: {
   moveOut: string;
 }) {
   if (opts.locale === "it") {
-    return `Buongiorno ${opts.name},\n\nti inviamo l'offerta di alloggio per ${opts.bedLabel}, dal ${opts.moveIn} al ${opts.moveOut}. Canone mensile: ${opts.rentLabel}. Puoi accettarla dal portale candidati.\n\nCordiali saluti,\nSegreteria Via Marconi\nRavimm S.p.A.`;
+    return `Buongiorno ${opts.name},\n\nti inviamo l'offerta di alloggio per ${opts.bedLabel}.\nPeriodo: ${opts.moveIn}\u00A0→\u00A0${opts.moveOut}.\nCanone mensile: ${opts.rentLabel}.\nPuoi accettarla dal portale candidati.\n\nCordiali saluti,\nSegreteria Via Marconi\nRavimm S.p.A.`;
   }
-  return `Hello ${opts.name},\n\nwe are sending an accommodation offer for ${opts.bedLabel}, from ${opts.moveIn} to ${opts.moveOut}. Monthly rent: ${opts.rentLabel}. You can accept it in the applicant portal.\n\nKind regards,\nVia Marconi Secretariat\nRavimm S.p.A.`;
+  return `Hello ${opts.name},\n\nWe are sending an accommodation offer for ${opts.bedLabel}.\nStay: ${opts.moveIn}\u00A0→\u00A0${opts.moveOut}.\nMonthly rent: ${opts.rentLabel}.\nYou can accept it in the applicant portal.\n\nKind regards,\nVia Marconi Secretariat\nRavimm S.p.A.`;
 }
 
 export function draftMissingDocumentReminder(opts: {
@@ -190,9 +194,9 @@ export function draftMissingDocumentReminder(opts: {
 }) {
   const list = opts.documents.join(", ");
   if (opts.locale === "it") {
-    return `Buongiorno ${opts.name},\n\nper completare la pratica mancano ancora: ${list}. Puoi caricare i file dimostrativi dal portale candidati.\n\nCordiali saluti,\nSegreteria Via Marconi`;
+    return `Buongiorno ${opts.name},\n\nper completare la pratica mancano ancora: ${list}. Puoi caricare i file dal portale candidati.\n\nCordiali saluti,\nSegreteria Via Marconi`;
   }
-  return `Hello ${opts.name},\n\nwe still need the following documents: ${list}. You can upload the demonstration files from the applicant portal.\n\nKind regards,\nVia Marconi Secretariat`;
+  return `Hello ${opts.name},\n\nwe still need the following documents: ${list}. You can upload the files from the applicant portal.\n\nKind regards,\nVia Marconi Secretariat`;
 }
 
 export function residentInquiryBody(locale: Locale) {

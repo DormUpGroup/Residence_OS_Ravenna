@@ -60,7 +60,7 @@ export function DemoRoleSwitcher() {
 
   function handleReset() {
     resetDemoData();
-    toast.success(locale === "it" ? "Dati demo ripristinati" : "Demo data reset");
+    toast.success(locale === "it" ? "Dati ripristinati" : "Data reset");
     router.push("/");
   }
 
@@ -73,12 +73,12 @@ export function DemoRoleSwitcher() {
   return (
     <div
       className={cn(
-        "fixed right-3 z-50 w-[min(18rem,calc(100vw-1.5rem))]",
+        "pointer-events-none fixed right-3 z-50 w-[min(18rem,calc(100vw-1.5rem))]",
         onResident ? "bottom-20" : "bottom-3",
       )}
     >
       {open ? (
-        <div className="mb-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm">
+        <div className="pointer-events-auto mb-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm">
           <div className="flex flex-wrap gap-1">
             {roles.map(({ id, label, icon: Icon }) => (
               <Button
@@ -146,11 +146,11 @@ export function DemoRoleSwitcher() {
           </div>
         </div>
       ) : null}
-      <div className="flex justify-end">
+      <div className="pointer-events-none flex justify-end">
         <Button
           size="sm"
           variant="outline"
-          className="bg-[var(--surface)] shadow-sm"
+          className="pointer-events-auto bg-[var(--surface)] shadow-sm"
           onClick={() => setOpen((v) => !v)}
         >
           {t.demo.switchRole}

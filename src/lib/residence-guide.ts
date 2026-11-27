@@ -86,8 +86,8 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
       en: "Laundry",
     },
     body: {
-      it: "Le lavanderie della residenza accettano Satispay e terminali POS. Non inventiamo prezzi o codici macchina in questo prototipo.",
-      en: "Residence laundry machines accept Satispay and card terminals. Machine codes and prices are not invented in this prototype.",
+      it: "Le lavanderie della residenza accettano Satispay e terminali POS. Per supporto operativo chiedi in segreteria.",
+      en: "Residence laundry machines accept Satispay and card terminals. Ask the secretariat for operational support.",
     },
     verified: true,
     keywords: ["lavanderia", "laundry", "satispay", "washing"],
@@ -127,8 +127,8 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
       en: "Cleaning",
     },
     body: {
-      it: "Esistono servizi di pulizia gestiti dalla residenza. Il calendario dettagliato per appartamento è contenuto dimostrativo non verificato.",
-      en: "Cleaning services are operated by the residence. Detailed per-apartment schedules shown here are demonstration content and unverified.",
+      it: "Esistono servizi di pulizia gestiti dalla residenza. Il dettaglio del calendario per appartamento è disponibile in segreteria.",
+      en: "Cleaning services are operated by the residence. Detailed per-apartment schedules are available at the secretariat.",
     },
     verified: false,
     keywords: ["pulizie", "cleaning", "pulizia"],
@@ -155,8 +155,8 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
       en: "Wi-Fi",
     },
     body: {
-      it: "La rete Wi-Fi è disponibile in residenza. Password e nomi rete reali non sono mostrati in questo prototipo — chiedi in segreteria o apri una richiesta.",
-      en: "Wi-Fi is available in the residence. Real network names and passwords are not shown in this prototype — ask the secretariat or open a request.",
+      it: "La rete Wi-Fi è disponibile in residenza. Per password e nome rete chiedi in segreteria o apri una richiesta.",
+      en: "Wi-Fi is available in the residence. Ask the secretariat for the network name and password, or open a request.",
     },
     verified: true,
     keywords: ["wifi", "wi-fi", "internet", "rete"],
@@ -183,8 +183,8 @@ export const RESIDENCE_GUIDE: GuideItem[] = [
       en: "Residence facilities",
     },
     body: {
-      it: "Appartamenti con cucina e bagno condivisi, spazi comuni, lavanderia e reception in orario di segreteria. Elenco arredi specifici: contenuto demo.",
-      en: "Apartments with shared kitchen and bathroom, common areas, laundry and reception during secretariat hours. Specific furniture lists are demo content.",
+      it: "Appartamenti con cucina e bagno condivisi, spazi comuni, lavanderia e reception in orario di segreteria.",
+      en: "Apartments with shared kitchen and bathroom, common areas, laundry and reception during secretariat hours.",
     },
     verified: false,
     keywords: ["servizi", "facilities", "cucina", "bagno"],

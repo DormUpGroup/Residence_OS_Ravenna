@@ -26,7 +26,7 @@ export default function ApplicantDocumentsPage() {
 
   function upload(key: DocumentRequirementKey, label: string) {
     if (!applicant) return;
-    const fileName = `${key}-${applicant.lastName.toLowerCase()}-demo.pdf`;
+    const fileName = `${key}-${applicant.lastName.toLowerCase()}.pdf`;
     const ok = uploadApplicantDocument({
       applicantId: applicant.id,
       requirementKey: key,
@@ -71,8 +71,8 @@ export default function ApplicantDocumentsPage() {
                     ) : (
                       <CardDescription>
                         {locale === "it"
-                          ? "Nessun file demo ancora"
-                          : "No demo file yet"}
+                          ? "Nessun file caricato"
+                          : "No file uploaded yet"}
                       </CardDescription>
                     )}
                   </div>

@@ -16,7 +16,7 @@ export function Tabs({
   return (
     <div
       className={cn(
-        "flex gap-1 border-b border-[var(--border)]",
+        "flex min-w-0 flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[var(--border)]",
         className,
       )}
     >
@@ -26,9 +26,11 @@ export function Tabs({
           type="button"
           onClick={() => onChange(tab.id)}
           className={cn(
-            "relative -mb-px px-3 py-2 text-sm text-[var(--muted)] transition-colors hover:text-[var(--foreground)]",
+            // Same weight and box for every tab; the active underline is an inset shadow so
+            // selecting a tab never changes its size, shifts the text or adds a vertical scroll.
+            "relative shrink-0 whitespace-nowrap px-3 py-2 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]",
             value === tab.id &&
-              "border-b-2 border-[var(--accent)] font-medium text-[var(--foreground)]",
+              "text-[var(--foreground)] shadow-[inset_0_-2px_0_var(--accent)]",
           )}
         >
           {tab.label}

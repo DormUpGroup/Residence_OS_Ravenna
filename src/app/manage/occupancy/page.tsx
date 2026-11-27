@@ -1,86 +1,60 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  addMonths,
   differenceInCalendarDays,
   format,
-  getDaysInMonth,
   isBefore,
   parseISO,
   startOfDay,
-  startOfMonth,
-  subMonths,
 } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronsUpDown,
+  MoreHorizontal,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
-import { toast } from "sonner";
-import { RoomTypeGallery } from "@/components/media/room-type-media";
-import { PageHeader } from "@/components/manage/page-header";
-import { Badge } from "@/components/ui/badge";
+import { ApartmentDetailModal } from "@/components/manage/occupancy/apartment-detail";
+import { ApartmentMap } from "@/components/manage/occupancy/apartment-map";
+import { BedDrawer } from "@/components/manage/occupancy/bed-drawer";
+import { OccupancyTimeline } from "@/components/manage/occupancy/occupancy-timeline";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { bedDayStatusLabel } from "@/lib/occupancy-labels";
 import {
+  buildTimelineGeometry,
+  DEFAULT_YEAR_ORIGIN_MONTH,
+  formatPeriodLabel,
+  shiftSelectedDate,
+  type TimelineMode,
+} from "@/lib/occupancy-timeline";
+import {
+  apartmentMapKind,
+  apartmentMapSnapshot,
   findAvailableBeds,
   getBedContext,
   isBedOccupiedOnDate,
-  nextDays,
-  selectOverviewMetrics,
+  occupancyMetricsOnDate,
+  type BedDayStatus,
 } from "@/lib/selectors";
-import type { Bed, Locale, Reservation, ResidenceState, RoomType } from "@/lib/types";
-import { cn, formatEuro } from "@/lib/utils";
+import type { Bed, Locale, RoomType } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { DEMO_TODAY, DEMO_TODAY_ISO } from "@/lib/demo-clock";
 
-const DEMO_TODAY = startOfDay(new Date("2025-11-25"));
 
-type DayStatus = ReturnType<typeof isBedOccupiedOnDate>;
-
-const CELL_CLASS: Record<DayStatus, string> = {
-  occupied: "bg-[var(--accent)]",
-  reserved: "bg-[var(--warning)]",
-  pending: "bg-[var(--warning-soft)] ring-1 ring-[var(--warning)]/40",
-  available: "bg-[var(--surface-muted)]",
-  maintenance: "bg-[var(--danger)]",
-};
-
-const selectClass =
-  "flex h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+const control =
+  "flex h-7 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[11px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
 
 function t(locale: Locale, itText: string, enText: string) {
   return locale === "it" ? itText : enText;
 }
 
-function dayStatusLabel(locale: Locale, status: DayStatus) {
-  const map: Record<DayStatus, { it: string; en: string }> = {
-    occupied: { it: "Occupato", en: "Occupied" },
-    reserved: { it: "Prenotato", en: "Reserved" },
-    pending: { it: "In attesa", en: "Pending" },
-    available: { it: "Libero", en: "Available" },
-    maintenance: { it: "Manutenzione", en: "Maintenance" },
-  };
-  return map[status][locale];
-}
-
-function reservationLabel(locale: Locale, r: Reservation, state: ResidenceState) {
-  const person =
-    (r.residentId && state.residents.find((x) => x.id === r.residentId)) ||
-    (r.applicantId && state.applicants.find((x) => x.id === r.applicantId));
-  const name = person ? `${person.firstName} ${person.lastName}` : r.id;
-  return `${name} · ${format(parseISO(r.startDate), "d MMM yyyy")} → ${format(parseISO(r.endDate), "d MMM yyyy")}`;
-}
-
 function bedSearchMatch(
-  state: ResidenceState,
+  state: ReturnType<typeof useResidenceStore.getState>,
   bed: Bed,
   query: string,
 ): boolean {
@@ -109,239 +83,168 @@ function bedSearchMatch(
   return `${parts} ${extra}`.includes(q);
 }
 
-function BedDrawer({
-  bedId,
-  open,
-  onClose,
-  locale,
-}: {
-  bedId: string | null;
-  open: boolean;
-  onClose: () => void;
-  locale: Locale;
-}) {
-  const state = useResidenceStore();
-  const createReservation = useResidenceStore((s) => s.createReservation);
-  const ctx = bedId ? getBedContext(state, bedId) : null;
-  const resident =
-    ctx?.resident ??
-    (bedId
-      ? state.residents.find((r) => r.bedId === bedId && r.status !== "alumni")
-      : undefined);
-
-  const [form, setForm] = useState({
-    startDate: "2026-02-01",
-    endDate: "2026-06-30",
-    status: "confirmed" as "pending" | "confirmed",
-  });
-
-  const title = ctx
-    ? `${ctx.apartment?.code ?? "—"} · ${ctx.room?.code ?? "—"} · ${ctx.bed.code}`
-  : "—";
-
-  const handleCreate = useCallback(
-    (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!bedId) return;
-      if (form.endDate < form.startDate) {
-        toast.error(t(locale, "Data fine non valida", "Invalid end date"));
-        return;
-      }
-      const ok = createReservation({
-        bedId,
-        startDate: form.startDate,
-        endDate: form.endDate,
-        status: form.status,
-      });
-      if (!ok) {
-        toast.error(
-          t(
-            locale,
-            "Sovrapposizione con prenotazione esistente",
-            "Overlaps with an existing reservation",
-          ),
-        );
-        return;
-      }
-      toast.success(t(locale, "Prenotazione creata", "Reservation created"));
-    },
-    [bedId, createReservation, form, locale],
-  );
-
-  if (!open || !ctx) return null;
-
-  const dateLocale = locale === "it" ? it : enUS;
-  const sortedReservations = [...ctx.reservations].sort((a, b) =>
-    a.startDate.localeCompare(b.startDate),
-  );
-
-  return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={t(
-        locale,
-        "Dettaglio posto e prenotazioni",
-        "Bed detail and reservations",
-      )}
-      widthClass="w-full max-w-lg"
-    >
-      <div className="space-y-4">
-        {ctx.room ? (
-          <RoomTypeGallery key={ctx.room.type} roomType={ctx.room.type} locale={locale} />
-        ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge value={ctx.bed.status} />
-          {ctx.room ? (
-            <Badge variant="outline">
-              {ctx.room.type === "single"
-                ? t(locale, "Singola", "Single")
-                : t(locale, "Doppia", "Twin")}
-            </Badge>
-          ) : null}
-          {ctx.room ? (
-            <span className="text-xs text-[var(--muted)]">
-              {formatEuro(ctx.room.monthlyRent, locale)}
-              {t(locale, "/mese", "/mo")}
-            </span>
-          ) : null}
-        </div>
-
-        {ctx.apartment ? (
-          <p className="text-xs text-[var(--muted)]">
-            {ctx.apartment.label} · {t(locale, "Piano", "Floor")} {ctx.apartment.floor}
-          </p>
-        ) : null}
-
-        <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Residente attuale", "Current resident")}
-          </h3>
-          {resident ? (
-            <div className="mt-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm">
-              <div className="font-medium text-[var(--foreground)]">
-                {resident.firstName} {resident.lastName}
-              </div>
-              <div className="mt-1 text-xs text-[var(--muted)]">{resident.email}</div>
-              <ul className="mt-2 space-y-0.5 text-xs text-[var(--foreground)]">
-                <li>
-                  {t(locale, "Check-in", "Move-in")}:{" "}
-                  {format(parseISO(resident.moveIn), "d MMM yyyy", { locale: dateLocale })}
-                </li>
-                <li>
-                  {t(locale, "Check-out", "Move-out")}:{" "}
-                  {format(parseISO(resident.moveOut), "d MMM yyyy", { locale: dateLocale })}
-                </li>
-              </ul>
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              {t(locale, "Nessun residente assegnato", "No resident assigned")}
-            </p>
-          )}
-        </section>
-
-        <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Prenotazioni", "Reservations")}
-          </h3>
-          {sortedReservations.length === 0 ? (
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              {t(locale, "Nessuna prenotazione", "No reservations")}
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-2">
-              {sortedReservations.map((r) => (
-                <li
-                  key={r.id}
-                  className="rounded-md border border-[var(--border)] px-3 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusBadge value={r.status} />
-                    <span className="text-[var(--muted)]">
-                      {format(parseISO(r.createdAt), "d MMM", { locale: dateLocale })}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[var(--foreground)]">
-                    {reservationLabel(locale, r, state)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="border-t border-[var(--border)] pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            {t(locale, "Nuova prenotazione", "New reservation")}
-          </h3>
-          <form onSubmit={handleCreate} className="mt-2 space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-xs">
-                <span className="text-[var(--muted)]">{t(locale, "Inizio", "Start")}</span>
-                <Input
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-[var(--muted)]">{t(locale, "Fine", "End")}</span>
-                <Input
-                  type="date"
-                  value={form.endDate}
-                  onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
-                />
-              </label>
-            </div>
-            <label className="block space-y-1 text-xs">
-              <span className="text-[var(--muted)]">{t(locale, "Stato", "Status")}</span>
-              <select
-                className={selectClass}
-                value={form.status}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    status: e.target.value as "pending" | "confirmed",
-                  }))
-                }
-              >
-                <option value="confirmed">{t(locale, "Confermata", "Confirmed")}</option>
-                <option value="pending">{t(locale, "In attesa", "Pending")}</option>
-              </select>
-            </label>
-            <Button type="submit" size="sm" className="w-full">
-              {t(locale, "Crea prenotazione", "Create reservation")}
-            </Button>
-          </form>
-        </section>
-      </div>
-    </Drawer>
-  );
-}
-
 export default function OccupancyPage() {
   const state = useResidenceStore();
   const locale = useResidenceStore((s) => s.locale);
   const dateLocale = locale === "it" ? it : enUS;
 
-  const [viewMonth, setViewMonth] = useState(() => startOfMonth(DEMO_TODAY));
+  const [viewMode, setViewMode] = useState<"map" | "timeline">("timeline");
+  const [asOfDate, setAsOfDate] = useState(DEMO_TODAY_ISO);
+  const [selectedDate, setSelectedDate] = useState(() => DEMO_TODAY);
+  const [mode, setMode] = useState<TimelineMode>("month");
+  const [yearOriginMonth, setYearOriginMonth] = useState(
+    DEFAULT_YEAR_ORIGIN_MONTH,
+  );
   const [roomTypeFilter, setRoomTypeFilter] = useState<RoomType | "all">("all");
+  const [aptKindFilter, setAptKindFilter] = useState<"all" | "type1" | "type2">(
+    "all",
+  );
+  const [floorFilter, setFloorFilter] = useState<"all" | "1" | "2" | "3">("all");
+  const [statusFilter, setStatusFilter] = useState<BedDayStatus | "all">("all");
   const [search, setSearch] = useState("");
-  const [availFrom, setAvailFrom] = useState("2026-02-01");
-  const [availTo, setAvailTo] = useState("2026-06-30");
+  const [availFrom, setAvailFrom] = useState(DEMO_TODAY_ISO);
+  const [availTo, setAvailTo] = useState("2027-06-30");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const [collapsedApts, setCollapsedApts] = useState<Set<string>>(() => new Set());
+  const [collapsedApts, setCollapsedApts] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [selectedBedId, setSelectedBedId] = useState<string | null>(null);
+  const [selectedApartmentId, setSelectedApartmentId] = useState<string | null>(
+    null,
+  );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [movementsOpen, setMovementsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const movementsRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const periodRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const dayCount = Math.min(42, Math.max(30, getDaysInMonth(viewMonth)));
-  const visibleDays = useMemo(
-    () => nextDays(startOfMonth(viewMonth), dayCount),
-    [viewMonth, dayCount],
+  const asOf = useMemo(() => startOfDay(parseISO(asOfDate)), [asOfDate]);
+
+  useEffect(() => {
+    if (!filtersOpen && !movementsOpen && !moreOpen && !periodPickerOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        filtersOpen &&
+        filtersRef.current &&
+        !filtersRef.current.contains(target)
+      ) {
+        setFiltersOpen(false);
+      }
+      if (
+        movementsOpen &&
+        movementsRef.current &&
+        !movementsRef.current.contains(target)
+      ) {
+        setMovementsOpen(false);
+      }
+      if (moreOpen && moreRef.current && !moreRef.current.contains(target)) {
+        setMoreOpen(false);
+      }
+      if (
+        periodPickerOpen &&
+        periodRef.current &&
+        !periodRef.current.contains(target)
+      ) {
+        setPeriodPickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [filtersOpen, movementsOpen, moreOpen, periodPickerOpen]);
+
+  const mapMetrics = useMemo(
+    () => occupancyMetricsOnDate(state, asOf),
+    [state, asOf],
   );
 
-  const metrics = useMemo(() => selectOverviewMetrics(state), [state]);
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (asOfDate !== DEMO_TODAY_ISO) n += 1;
+    if (aptKindFilter !== "all") n += 1;
+    if (roomTypeFilter !== "all") n += 1;
+    if (statusFilter !== "all") n += 1;
+    if (floorFilter !== "all") n += 1;
+    if (onlyAvailable) n += 1;
+    if (availFrom !== DEMO_TODAY_ISO || availTo !== "2027-06-30") n += 1;
+    return n;
+  }, [
+    asOfDate,
+    aptKindFilter,
+    roomTypeFilter,
+    statusFilter,
+    floorFilter,
+    onlyAvailable,
+    availFrom,
+    availTo,
+  ]);
+
+  const mapItems = useMemo(() => {
+    let items = apartmentMapSnapshot(state, asOf);
+    if (aptKindFilter !== "all") {
+      items = items.filter((i) => i.kind === aptKindFilter);
+    }
+    if (floorFilter !== "all") {
+      const floor = Number(floorFilter);
+      items = items.filter((i) => i.apartment.floor === floor);
+    }
+    if (roomTypeFilter !== "all") {
+      items = items
+        .map((item) => ({
+          ...item,
+          rooms: item.rooms.filter((r) => r.room.type === roomTypeFilter),
+        }))
+        .map((item) => {
+          const beds = item.rooms.flatMap((r) => r.beds);
+          return {
+            ...item,
+            beds,
+            total: beds.length,
+            occupied: beds.filter(
+              (b) => b.status === "occupied" || b.status === "departing",
+            ).length,
+          };
+        })
+        .filter((i) => i.total > 0);
+    }
+    if (statusFilter !== "all") {
+      items = items.filter((item) =>
+        item.beds.some((b) =>
+          statusFilter === "reserved"
+            ? b.status === "reserved" || b.status === "pending"
+            : b.status === statusFilter,
+        ),
+      );
+    }
+    if (search.trim()) {
+      items = items.filter((item) =>
+        item.beds.some((b) => bedSearchMatch(state, b.bed, search)),
+      );
+    }
+    return items;
+  }, [
+    state,
+    asOf,
+    aptKindFilter,
+    floorFilter,
+    roomTypeFilter,
+    statusFilter,
+    search,
+  ]);
+
+  const selectedApartment = useMemo(
+    () =>
+      mapItems.find((i) => i.apartment.id === selectedApartmentId) ??
+      apartmentMapSnapshot(state, asOf).find(
+        (i) => i.apartment.id === selectedApartmentId,
+      ) ??
+      null,
+    [mapItems, selectedApartmentId, state, asOf],
+  );
 
   const availableBedIds = useMemo(() => {
     if (!availFrom || !availTo || availTo < availFrom) return null;
@@ -354,27 +257,56 @@ export default function OccupancyPage() {
   }, [state, availFrom, availTo, roomTypeFilter]);
 
   const hierarchy = useMemo(() => {
-    const apartments = [...state.apartments].sort((a, b) => a.code.localeCompare(b.code));
-    return apartments.map((apartment) => {
-      const rooms = state.rooms
-        .filter((r) => r.apartmentId === apartment.id)
-        .filter((r) => roomTypeFilter === "all" || r.type === roomTypeFilter)
-        .sort((a, b) => a.code.localeCompare(b.code));
-      const roomBlocks = rooms.map((room) => {
-        const beds = state.beds
-          .filter((b) => b.roomId === room.id)
-          .filter((b) => bedSearchMatch(state, b, search))
-          .filter((b) => {
-            if (!onlyAvailable || !availableBedIds) return true;
-            return availableBedIds.has(b.id);
-          })
+    const apartments = [...state.apartments]
+      .filter((a) =>
+        aptKindFilter === "all"
+          ? true
+          : apartmentMapKind(state, a.id) === aptKindFilter,
+      )
+      .filter((a) =>
+        floorFilter === "all" ? true : a.floor === Number(floorFilter),
+      )
+      .sort((a, b) => a.code.localeCompare(b.code));
+
+    return apartments
+      .map((apartment) => {
+        const rooms = state.rooms
+          .filter((r) => r.apartmentId === apartment.id)
+          .filter((r) => roomTypeFilter === "all" || r.type === roomTypeFilter)
           .sort((a, b) => a.code.localeCompare(b.code));
-        return { room, beds };
-      });
-      const bedCount = roomBlocks.reduce((s, rb) => s + rb.beds.length, 0);
-      return { apartment, roomBlocks, bedCount };
-    }).filter((a) => a.bedCount > 0);
-  }, [state, roomTypeFilter, search, onlyAvailable, availableBedIds]);
+        const roomBlocks = rooms.map((room) => {
+          const beds = state.beds
+            .filter((b) => b.roomId === room.id)
+            .filter((b) => bedSearchMatch(state, b, search))
+            .filter((b) => {
+              if (!onlyAvailable || !availableBedIds) return true;
+              return availableBedIds.has(b.id);
+            })
+            .filter((b) => {
+              if (statusFilter === "all") return true;
+              const st = isBedOccupiedOnDate(state, b, asOf);
+              return statusFilter === "reserved"
+                ? st === "reserved" || st === "pending"
+                : st === statusFilter;
+            })
+            .sort((a, b) => a.code.localeCompare(b.code));
+          return { room, beds };
+        });
+        const bedCount = roomBlocks.reduce((s, rb) => s + rb.beds.length, 0);
+        return { apartment, roomBlocks, bedCount };
+      })
+      .filter((a) => a.bedCount > 0);
+  }, [
+    state,
+    aptKindFilter,
+    floorFilter,
+    roomTypeFilter,
+    search,
+    onlyAvailable,
+    availableBedIds,
+    statusFilter,
+    asOf,
+  ]);
 
   const toggleApt = (id: string) => {
     setCollapsedApts((prev) => {
@@ -389,7 +321,61 @@ export default function OccupancyPage() {
   const collapseAll = () =>
     setCollapsedApts(new Set(state.apartments.map((a) => a.id)));
 
-  const monthLabel = format(viewMonth, "MMMM yyyy", { locale: dateLocale });
+  const geometry = useMemo(
+    () =>
+      buildTimelineGeometry(selectedDate, mode, {
+        yearOriginMonth,
+        locale,
+      }),
+    [selectedDate, mode, yearOriginMonth, locale],
+  );
+
+  const rangeLabel = formatPeriodLabel(geometry, locale);
+
+  const goToday = () => {
+    setAsOfDate(DEMO_TODAY_ISO);
+    setSelectedDate(DEMO_TODAY);
+  };
+
+  const goPrev = () => {
+    setSelectedDate((d) => shiftSelectedDate(d, mode, -1));
+  };
+
+  const goNext = () => {
+    setSelectedDate((d) => shiftSelectedDate(d, mode, 1));
+  };
+
+  const MODES: TimelineMode[] = ["day", "week", "month", "year"];
+
+  const setModePreservingDate = (next: TimelineMode) => {
+    setMode(next);
+    // Keep selectedDate / asOf — only presentation changes
+  };
+
+  const cycleMode = (direction: 1 | -1) => {
+    const idx = MODES.indexOf(mode);
+    const next = MODES[(idx + direction + MODES.length) % MODES.length];
+    setModePreservingDate(next);
+  };
+
+  const findABed = () => {
+    setOnlyAvailable(true);
+    setFiltersOpen(true);
+    setViewMode("timeline");
+    requestAnimationFrame(() => searchRef.current?.focus());
+  };
+
+  const clearFilters = () => {
+    setAsOfDate(DEMO_TODAY_ISO);
+    setAptKindFilter("all");
+    setRoomTypeFilter("all");
+    setStatusFilter("all");
+    setFloorFilter("all");
+    setYearOriginMonth(DEFAULT_YEAR_ORIGIN_MONTH);
+    setAvailFrom(DEMO_TODAY_ISO);
+    setAvailTo("2027-06-30");
+    setOnlyAvailable(false);
+  };
 
   const arrivals = useMemo(() => {
     const items: Array<{
@@ -400,7 +386,7 @@ export default function OccupancyPage() {
       bedId?: string;
     }> = [];
 
-    for (const r of metrics.arrivalList) {
+    for (const r of mapMetrics.arrivalList) {
       const ctx = getBedContext(state, r.bedId);
       const person =
         (r.residentId && state.residents.find((x) => x.id === r.residentId)) ||
@@ -411,7 +397,7 @@ export default function OccupancyPage() {
         date: r.startDate,
         label: name,
         sub: ctx
-          ? `${ctx.apartment?.code} · ${ctx.room?.code} · ${ctx.bed.code}`
+          ? `${ctx.apartment?.code} · ${ctx.bed.code}`
           : r.bedId,
         bedId: r.bedId,
       });
@@ -421,8 +407,8 @@ export default function OccupancyPage() {
       if (res.status === "alumni") continue;
       const start = parseISO(res.moveIn);
       if (
-        !isBefore(start, DEMO_TODAY) &&
-        differenceInCalendarDays(start, DEMO_TODAY) <= 45
+        !isBefore(start, asOf) &&
+        differenceInCalendarDays(start, asOf) <= 45
       ) {
         const ctx = getBedContext(state, res.bedId);
         if (!items.some((i) => i.key === `res-in-${res.id}`)) {
@@ -431,7 +417,7 @@ export default function OccupancyPage() {
             date: res.moveIn,
             label: `${res.firstName} ${res.lastName}`,
             sub: ctx
-              ? `${ctx.apartment?.code} · ${ctx.room?.code} · ${ctx.bed.code}`
+              ? `${ctx.apartment?.code} · ${ctx.bed.code}`
               : res.bedId,
             bedId: res.bedId,
           });
@@ -440,10 +426,10 @@ export default function OccupancyPage() {
     }
 
     return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
-  }, [metrics.arrivalList, state]);
+  }, [mapMetrics.arrivalList, state, asOf]);
 
   const departures = useMemo(() => {
-    return metrics.departureList
+    return mapMetrics.departureList
       .map((res) => {
         const ctx = getBedContext(state, res.bedId);
         return {
@@ -451,361 +437,575 @@ export default function OccupancyPage() {
           date: res.moveOut,
           label: `${res.firstName} ${res.lastName}`,
           sub: ctx
-            ? `${ctx.apartment?.code} · ${ctx.room?.code} · ${ctx.bed.code}`
+            ? `${ctx.apartment?.code} · ${ctx.bed.code}`
             : res.bedId,
           bedId: res.bedId,
         };
       })
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 12);
-  }, [metrics.departureList, state]);
+  }, [mapMetrics.departureList, state]);
 
-  const cellW = "w-[7px] min-w-[7px]";
+  const summaryLine = t(
+    locale,
+    `${mapMetrics.available} disponibili · ${mapMetrics.occupied} occupati · ${mapMetrics.reserved} prenotato · ${mapMetrics.maintenance} fuori servizio`,
+    `${mapMetrics.available} available · ${mapMetrics.occupied} occupied · ${mapMetrics.reserved} reserved · ${mapMetrics.maintenance} out of service`,
+  );
 
   return (
     <>
-      <PageHeader
-        title={t(locale, "Occupazione e disponibilità", "Occupancy & availability")}
-        description={t(
-          locale,
-          `${state.property.apartments} appartamenti · ${state.property.rooms} stanze · ${state.property.beds} posti — timeline da store condiviso`,
-          `${state.property.apartments} apartments · ${state.property.rooms} rooms · ${state.property.beds} beds — timeline from shared store`,
-        )}
-        crumbs={[
-          { label: "Residence OS", href: "/" },
-          { label: t(locale, "Gestione", "Manage"), href: "/manage" },
-          { label: t(locale, "Occupazione", "Occupancy") },
-        ]}
-        actions={
-          <Badge variant="secondary">
-            {metrics.occupied}/{metrics.totalBeds} · {metrics.occupancyRate}%
-          </Badge>
-        }
-      />
+      <div className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden">
+        <div className="shrink-0 space-y-2 px-4 pb-2 pt-3 md:px-5">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-base font-semibold tracking-tight text-[var(--foreground)]">
+              {t(locale, "Occupazione", "Occupancy")}
+            </h1>
+            <p className="text-xs tabular-nums text-[var(--muted)]">
+              {summaryLine}
+              <span className="mx-1.5 text-[var(--border)]">·</span>
+              <span>
+                {format(asOf, "d MMM yyyy", { locale: dateLocale })}
+              </span>
+            </p>
+            <div className="ml-auto flex items-center gap-1 text-[11px]">
+              <button
+                type="button"
+                className={cn(
+                  "rounded px-2 py-0.5",
+                  viewMode === "timeline"
+                    ? "bg-[var(--surface-muted)] font-medium text-[var(--foreground)]"
+                    : "text-[var(--muted)] hover:text-[var(--foreground)]",
+                )}
+                onClick={() => setViewMode("timeline")}
+              >
+                {t(locale, "Calendario", "Timeline")}
+              </button>
+              <span className="text-[var(--border)]">/</span>
+              <button
+                type="button"
+                className={cn(
+                  "rounded px-2 py-0.5",
+                  viewMode === "map"
+                    ? "bg-[var(--surface-muted)] font-medium text-[var(--foreground)]"
+                    : "text-[var(--muted)] hover:text-[var(--foreground)]",
+                )}
+                onClick={() => setViewMode("map")}
+              >
+                {t(locale, "Mappa", "Map")}
+              </button>
+            </div>
+          </div>
 
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-          <Card className="min-w-0 overflow-hidden">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-              <CardTitle className="text-sm capitalize">{monthLabel}</CardTitle>
-              <div className="flex flex-wrap items-center gap-1">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label={t(locale, "Mese precedente", "Previous month")}
-                  onClick={() => setViewMonth((m) => subMonths(m, 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setViewMonth(startOfMonth(DEMO_TODAY))}
-                >
-                  {t(locale, "Oggi", "Today")}
-                </Button>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label={t(locale, "Mese successivo", "Next month")}
-                  onClick={() => setViewMonth((m) => addMonths(m, 1))}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <Button size="sm" variant="outline" onClick={expandAll}>
-                  <ChevronsUpDown className="mr-1 h-3.5 w-3.5" />
-                  {t(locale, "Espandi", "Expand")}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={collapseAll}>
-                  {t(locale, "Comprimi", "Collapse")}
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <div className="min-w-max">
-                  <div className="sticky top-0 z-[1] flex border-b border-[var(--border)] bg-[var(--surface)] pl-[220px]">
-                    {visibleDays.map((day) => (
-                      <div
-                        key={day.toISOString()}
-                        className={cn(
-                          "flex flex-col items-center border-r border-[var(--border)]/50 py-1",
-                          cellW,
-                        )}
-                        title={format(day, "PPP", { locale: dateLocale })}
-                      >
-                        <span className="text-[8px] text-[var(--muted)]">
-                          {format(day, "d", { locale: dateLocale })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-0.5">
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-8 w-8"
+                aria-label={t(locale, "Periodo precedente", "Previous period")}
+                onClick={goPrev}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-8 w-8"
+                aria-label={t(locale, "Periodo successivo", "Next period")}
+                onClick={goNext}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
 
-                  {hierarchy.map(({ apartment, roomBlocks, bedCount }) => {
-                    const collapsed = collapsedApts.has(apartment.id);
-                    return (
-                      <div key={apartment.id} className="border-b border-[var(--border)]">
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-2 bg-[var(--surface-muted)] px-3 py-2 text-left text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-muted)]/80"
-                          onClick={() => toggleApt(apartment.id)}
-                        >
-                          <ChevronDown
-                            className={cn(
-                              "h-4 w-4 shrink-0 transition-transform",
-                              collapsed && "-rotate-90",
-                            )}
-                          />
-                          {apartment.code} — {apartment.label}
-                          <Badge variant="outline" className="ml-auto text-[10px]">
-                            {bedCount} {t(locale, "posti", "beds")}
-                          </Badge>
-                        </button>
-
-                        {!collapsed
-                          ? roomBlocks.map(({ room, beds }) =>
-                              beds.length === 0 ? null : (
-                                <div key={room.id}>
-                                  <div className="flex items-center pl-6 pr-3 py-1 text-[10px] font-medium text-[var(--muted)]">
-                                    <span className="w-[196px] shrink-0">
-                                      {room.code} ·{" "}
-                                      {room.type === "single"
-                                        ? t(locale, "Singola", "Single")
-                                        : t(locale, "Doppia", "Twin")}
-                                    </span>
-                                  </div>
-                                  {beds.map((bed) => {
-                                    const highlight =
-                                      availableBedIds?.has(bed.id) ?? false;
-                                    return (
-                                      <div
-                                        key={bed.id}
-                                        className={cn(
-                                          "flex items-stretch border-t border-[var(--border)]/60",
-                                          highlight && "bg-[var(--accent-soft)]/30",
-                                        )}
-                                      >
-                                        <button
-                                          type="button"
-                                          onClick={() => setSelectedBedId(bed.id)}
-                                          className="flex w-[220px] shrink-0 items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-[var(--surface-muted)]"
-                                        >
-                                          <span className="font-medium text-[var(--foreground)]">
-                                            {bed.code}
-                                          </span>
-                                          <StatusBadge value={bed.status} />
-                                        </button>
-                                        <div className="flex">
-                                          {visibleDays.map((day) => {
-                                            const status = isBedOccupiedOnDate(
-                                              state,
-                                              bed,
-                                              day,
-                                            );
-                                            return (
-                                              <div
-                                                key={day.toISOString()}
-                                                className={cn(
-                                                  "h-7 border-r border-[var(--border)]/30",
-                                                  cellW,
-                                                  CELL_CLASS[status],
-                                                )}
-                                                title={`${bed.code} · ${format(day, "d MMM", { locale: dateLocale })} · ${dayStatusLabel(locale, status)}`}
-                                              />
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              ),
-                            )
-                          : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="space-y-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm">
-                  {t(locale, "Filtri", "Filters")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-[var(--muted)]" />
-                  <Input
-                    className="pl-9"
-                    placeholder={t(
-                      locale,
-                      "Cerca appartamento, stanza, residente…",
-                      "Search apartment, room, resident…",
-                    )}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </div>
-
-                <label className="block space-y-1 text-xs">
-                  <span className="text-[var(--muted)]">
-                    {t(locale, "Tipo stanza", "Room type")}
-                  </span>
-                  <select
-                    className={selectClass}
-                    value={roomTypeFilter}
-                    onChange={(e) =>
-                      setRoomTypeFilter(e.target.value as RoomType | "all")
-                    }
-                  >
-                    <option value="all">{t(locale, "Tutte", "All")}</option>
-                    <option value="single">{t(locale, "Singola", "Single")}</option>
-                    <option value="twin">{t(locale, "Doppia", "Twin")}</option>
-                  </select>
-                </label>
-
-                <div className="border-t border-[var(--border)] pt-3">
-                  <p className="text-xs font-medium text-[var(--foreground)]">
-                    {t(locale, "Disponibilità per periodo", "Availability by date range")}
-                  </p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <label className="space-y-1 text-xs">
-                      <span className="text-[var(--muted)]">{t(locale, "Da", "From")}</span>
-                      <Input
-                        type="date"
-                        value={availFrom}
-                        onChange={(e) => setAvailFrom(e.target.value)}
-                      />
-                    </label>
-                    <label className="space-y-1 text-xs">
-                      <span className="text-[var(--muted)]">{t(locale, "A", "To")}</span>
-                      <Input
-                        type="date"
-                        value={availTo}
-                        onChange={(e) => setAvailTo(e.target.value)}
-                      />
-                    </label>
-                  </div>
-                  {availableBedIds ? (
-                    <p className="mt-2 text-xs text-[var(--muted)]">
-                      {t(locale, "Posti liberi nel periodo", "Beds free in range")}:{" "}
-                      <span className="font-medium text-[var(--foreground)]">
-                        {availableBedIds.size}
-                      </span>
-                    </p>
-                  ) : null}
-                  <label className="mt-2 flex items-center gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={onlyAvailable}
-                      onChange={(e) => setOnlyAvailable(e.target.checked)}
-                      className="rounded border-[var(--border)]"
+            <div className="relative" ref={periodRef}>
+              <button
+                type="button"
+                className="h-8 min-w-[132px] rounded-md px-2 text-left text-sm font-medium capitalize text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
+                onClick={() => setPeriodPickerOpen((o) => !o)}
+                aria-expanded={periodPickerOpen}
+              >
+                {rangeLabel}
+              </button>
+              {periodPickerOpen ? (
+                <div className="absolute left-0 top-full z-40 mt-1 w-[220px] rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 shadow-md">
+                  <label className="block space-y-1 text-xs">
+                    <span className="text-[var(--muted)]">
+                      {t(locale, "Vai alla data", "Go to date")}
+                    </span>
+                    <Input
+                      type="date"
+                      className="h-8"
+                      value={format(selectedDate, "yyyy-MM-dd")}
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        const d = startOfDay(parseISO(e.target.value));
+                        setSelectedDate(d);
+                        setAsOfDate(e.target.value);
+                        setPeriodPickerOpen(false);
+                      }}
                     />
-                    {t(locale, "Mostra solo disponibili", "Show only available")}
                   </label>
                 </div>
+              ) : null}
+            </div>
 
-                <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
-                  {(
-                    ["occupied", "reserved", "pending", "available", "maintenance"] as const
-                  ).map((key) => (
-                    <span
-                      key={key}
-                      className="inline-flex items-center gap-1.5 text-[10px] text-[var(--muted)]"
-                    >
-                      <span className={cn("h-2.5 w-2.5 rounded-sm", CELL_CLASS[key])} />
-                      {dayStatusLabel(locale, key)}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8"
+              onClick={goToday}
+            >
+              {t(locale, "Oggi", "Today")}
+            </Button>
+
+            <div
+              className="inline-flex h-8 items-center rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5"
+              role="group"
+              aria-label={t(locale, "Scala temporale", "Time scale")}
+            >
+              {(
+                [
+                  ["day", "Giorno", "Day"],
+                  ["week", "Settimana", "Week"],
+                  ["month", "Mese", "Month"],
+                  ["year", "Anno", "Year"],
+                ] as const
+              ).map(([id, itLabel, enLabel]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={cn(
+                    "h-7 rounded px-2 text-[11px] font-medium transition-colors",
+                    mode === id
+                      ? "bg-[var(--surface-muted)] text-[var(--foreground)]"
+                      : "text-[var(--muted)] hover:text-[var(--foreground)]",
+                  )}
+                  aria-pressed={mode === id}
+                  onClick={() => setModePreservingDate(id)}
+                >
+                  {t(locale, itLabel, enLabel)}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-[148px] shrink-0">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--muted)]" />
+              <Input
+                ref={searchRef}
+                className="h-8 pl-8 text-xs"
+                placeholder={t(locale, "Cerca…", "Search…")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="relative" ref={filtersRef}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5"
+                onClick={() => {
+                  setMovementsOpen(false);
+                  setFiltersOpen((o) => !o);
+                }}
+                aria-expanded={filtersOpen}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {t(locale, "Filtri", "Filters")}
+                {activeFilterCount > 0 ? (
+                  <span className="rounded bg-[var(--surface-muted)] px-1.5 text-[10px] font-semibold tabular-nums">
+                    {activeFilterCount}
+                  </span>
+                ) : null}
+              </Button>
+              {filtersOpen ? (
+                <div className="absolute left-0 top-full z-40 mt-1 w-[260px] rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-md">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[var(--foreground)]">
+                      {t(locale, "Filtri", "Filters")}
                     </span>
-                  ))}
+                    <button
+                      type="button"
+                      className="text-[11px] font-medium text-[var(--muted)] hover:text-[var(--foreground)] disabled:opacity-40"
+                      disabled={activeFilterCount === 0}
+                      onClick={clearFilters}
+                    >
+                      {t(locale, "Azzera filtri", "Clear filters")}
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block space-y-0.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        {t(locale, "Data di riferimento", "Reference date")}
+                      </span>
+                      <Input
+                        type="date"
+                        value={asOfDate}
+                        onChange={(e) =>
+                          setAsOfDate(e.target.value || DEMO_TODAY_ISO)
+                        }
+                        className="h-7 text-[11px]"
+                      />
+                    </label>
+                    <label className="block space-y-0.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        {t(locale, "Tipo appartamento", "Apartment type")}
+                      </span>
+                      <select
+                        className={cn(control, "w-full")}
+                        value={aptKindFilter}
+                        onChange={(e) =>
+                          setAptKindFilter(
+                            e.target.value as "all" | "type1" | "type2",
+                          )
+                        }
+                      >
+                        <option value="all">{t(locale, "Tutti", "All")}</option>
+                        <option value="type1">
+                          {t(locale, "Camere singole", "Single rooms")}
+                        </option>
+                        <option value="type2">
+                          {t(locale, "Camere doppie", "Twin rooms")}
+                        </option>
+                      </select>
+                    </label>
+                    <label className="block space-y-0.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        {t(locale, "Tipo stanza", "Room type")}
+                      </span>
+                      <select
+                        className={cn(control, "w-full")}
+                        value={roomTypeFilter}
+                        onChange={(e) =>
+                          setRoomTypeFilter(e.target.value as RoomType | "all")
+                        }
+                      >
+                        <option value="all">
+                          {t(locale, "Tutte", "All")}
+                        </option>
+                        <option value="single">
+                          {t(locale, "Singola", "Single")}
+                        </option>
+                        <option value="twin">
+                          {t(locale, "Doppia", "Twin")}
+                        </option>
+                      </select>
+                    </label>
+                    <label className="block space-y-0.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        {t(locale, "Stato occupazione", "Occupancy status")}
+                      </span>
+                      <select
+                        className={cn(control, "w-full")}
+                        value={statusFilter}
+                        onChange={(e) =>
+                          setStatusFilter(
+                            e.target.value as BedDayStatus | "all",
+                          )
+                        }
+                      >
+                        <option value="all">
+                          {t(locale, "Tutti", "All")}
+                        </option>
+                        <option value="occupied">
+                          {bedDayStatusLabel(locale, "occupied")}
+                        </option>
+                        <option value="available">
+                          {bedDayStatusLabel(locale, "available")}
+                        </option>
+                        <option value="reserved">
+                          {bedDayStatusLabel(locale, "reserved")}
+                        </option>
+                        <option value="departing">
+                          {bedDayStatusLabel(locale, "departing")}
+                        </option>
+                        <option value="maintenance">
+                          {bedDayStatusLabel(locale, "maintenance")}
+                        </option>
+                      </select>
+                    </label>
+                    <label className="block space-y-0.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        {t(locale, "Piano", "Floor")}
+                      </span>
+                      <select
+                        className={cn(control, "w-full")}
+                        value={floorFilter}
+                        onChange={(e) =>
+                          setFloorFilter(
+                            e.target.value as "all" | "1" | "2" | "3",
+                          )
+                        }
+                      >
+                        <option value="all">
+                          {t(locale, "Tutti", "All")}
+                        </option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-0.5 text-[11px]">
+                      <span className="text-[var(--muted)]">
+                        {t(
+                          locale,
+                          "Inizio vista annuale",
+                          "Year view start month",
+                        )}
+                      </span>
+                      <select
+                        className={cn(control, "w-full")}
+                        value={yearOriginMonth}
+                        onChange={(e) =>
+                          setYearOriginMonth(Number(e.target.value))
+                        }
+                      >
+                        {Array.from({ length: 12 }, (_, m) => (
+                          <option key={m} value={m}>
+                            {format(new Date(2026, m, 1), "MMMM", {
+                              locale: dateLocale,
+                            })}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div>
+                      <p className="text-[11px] text-[var(--muted)]">
+                        {t(
+                          locale,
+                          "Disponibilità per periodo",
+                          "Availability date range",
+                        )}
+                      </p>
+                      <div className="mt-0.5 grid grid-cols-2 gap-1.5">
+                        <Input
+                          type="date"
+                          value={availFrom}
+                          onChange={(e) => setAvailFrom(e.target.value)}
+                          className="h-7 text-[11px]"
+                        />
+                        <Input
+                          type="date"
+                          value={availTo}
+                          onChange={(e) => setAvailTo(e.target.value)}
+                          className="h-7 text-[11px]"
+                        />
+                      </div>
+                      {availableBedIds ? (
+                        <p className="mt-1 text-[10px] text-[var(--muted)]">
+                          {t(locale, "Posti liberi", "Beds free")}:{" "}
+                          <span className="font-medium text-[var(--foreground)]">
+                            {availableBedIds.size}
+                          </span>
+                        </p>
+                      ) : null}
+                      <label className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+                        <input
+                          type="checkbox"
+                          checked={onlyAvailable}
+                          onChange={(e) => setOnlyAvailable(e.target.checked)}
+                          className="rounded border-[var(--border)]"
+                        />
+                        {t(
+                          locale,
+                          "Mostra solo disponibili",
+                          "Show only available",
+                        )}
+                      </label>
+                    </div>
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
+              ) : null}
+            </div>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  {t(locale, "Arrivi imminenti", "Upcoming arrivals")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ScrollArea className="max-h-48">
-                  <ul className="space-y-2 text-xs">
-                    {arrivals.length === 0 ? (
-                      <li className="text-[var(--muted)]">
-                        {t(locale, "Nessun arrivo", "No arrivals")}
-                      </li>
-                    ) : (
-                      arrivals.map((row) => (
-                        <li key={row.key}>
-                          <button
-                            type="button"
-                            className="w-full rounded-md border border-[var(--border)] px-2 py-1.5 text-left hover:bg-[var(--surface-muted)]"
-                            onClick={() => row.bedId && setSelectedBedId(row.bedId)}
-                          >
-                            <div className="font-medium text-[var(--foreground)]">
-                              {row.label}
-                            </div>
-                            <div className="text-[var(--muted)]">
-                              {format(parseISO(row.date), "d MMM yyyy", {
-                                locale: dateLocale,
-                              })}{" "}
-                              · {row.sub}
-                            </div>
-                          </button>
-                        </li>
-                      ))
-                    )}
-                  </ul>
-                </ScrollArea>
-              </CardContent>
-            </Card>
+            <Button size="sm" className="h-8" onClick={findABed}>
+              {t(locale, "Trova un posto", "Find a bed")}
+            </Button>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  {t(locale, "Partenze imminenti", "Upcoming departures")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ScrollArea className="max-h-48">
-                  <ul className="space-y-2 text-xs">
-                    {departures.length === 0 ? (
-                      <li className="text-[var(--muted)]">
-                        {t(locale, "Nessuna partenza", "No departures")}
-                      </li>
-                    ) : (
-                      departures.map((row) => (
-                        <li key={row.key}>
-                          <button
-                            type="button"
-                            className="w-full rounded-md border border-[var(--border)] px-2 py-1.5 text-left hover:bg-[var(--surface-muted)]"
-                            onClick={() => setSelectedBedId(row.bedId)}
-                          >
-                            <div className="font-medium text-[var(--foreground)]">
-                              {row.label}
-                            </div>
-                            <div className="text-[var(--muted)]">
-                              {format(parseISO(row.date), "d MMM yyyy", {
-                                locale: dateLocale,
-                              })}{" "}
-                              · {row.sub}
-                            </div>
-                          </button>
-                        </li>
-                      ))
-                    )}
-                  </ul>
-                </ScrollArea>
-              </CardContent>
-            </Card>
+            <div className="relative" ref={moreRef}>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                aria-label={t(locale, "Altro", "More")}
+                aria-expanded={moreOpen}
+                onClick={() => {
+                  setFiltersOpen(false);
+                  setMoreOpen((o) => !o);
+                }}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+              {moreOpen ? (
+                <div className="absolute right-0 top-full z-40 mt-1 w-[220px] rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 shadow-md">
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--surface-muted)]"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setMovementsOpen(true);
+                    }}
+                  >
+                    <span>
+                      {t(locale, "Arrivi e partenze", "Arrivals & departures")}
+                    </span>
+                    <span className="tabular-nums text-[var(--muted)]">
+                      {arrivals.length + departures.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="w-full px-3 py-1.5 text-left text-xs hover:bg-[var(--surface-muted)]"
+                    onClick={() => {
+                      expandAll();
+                      setMoreOpen(false);
+                    }}
+                  >
+                    {t(locale, "Espandi tutto", "Expand all")}
+                  </button>
+                  <button
+                    type="button"
+                    className="w-full px-3 py-1.5 text-left text-xs hover:bg-[var(--surface-muted)]"
+                    onClick={() => {
+                      collapseAll();
+                      setMoreOpen(false);
+                    }}
+                  >
+                    {t(locale, "Comprimi tutto", "Collapse all")}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="relative" ref={movementsRef}>
+              {movementsOpen ? (
+                <div className="absolute right-0 top-full z-40 mt-1 w-[min(92vw,420px)] rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 shadow-md">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
+                        {t(locale, "Arrivi", "Arrivals")}
+                      </p>
+                      <ScrollArea className="max-h-40">
+                        <ul className="space-y-1 text-xs">
+                          {arrivals.length === 0 ? (
+                            <li className="text-[var(--muted)]">
+                              {t(locale, "Nessun arrivo", "No arrivals")}
+                            </li>
+                          ) : (
+                            arrivals.map((row) => (
+                              <li key={row.key}>
+                                <button
+                                  type="button"
+                                  className="w-full rounded px-1.5 py-1 text-left hover:bg-[var(--surface-muted)]"
+                                  onClick={() => {
+                                    if (row.bedId) setSelectedBedId(row.bedId);
+                                    setMovementsOpen(false);
+                                  }}
+                                >
+                                  <span className="font-medium">
+                                    {row.label}
+                                  </span>
+                                  <span className="mt-0.5 block text-[var(--muted)]">
+                                    {format(parseISO(row.date), "d MMM yyyy", {
+                                      locale: dateLocale,
+                                    })}{" "}
+                                    · {row.sub}
+                                  </span>
+                                </button>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </ScrollArea>
+                    </div>
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
+                        {t(locale, "Partenze", "Departures")}
+                      </p>
+                      <ScrollArea className="max-h-40">
+                        <ul className="space-y-1 text-xs">
+                          {departures.length === 0 ? (
+                            <li className="text-[var(--muted)]">
+                              {t(locale, "Nessuna partenza", "No departures")}
+                            </li>
+                          ) : (
+                            departures.map((row) => (
+                              <li key={row.key}>
+                                <button
+                                  type="button"
+                                  className="w-full rounded px-1.5 py-1 text-left hover:bg-[var(--surface-muted)]"
+                                  onClick={() => {
+                                    setSelectedBedId(row.bedId);
+                                    setMovementsOpen(false);
+                                  }}
+                                >
+                                  <span className="font-medium">
+                                    {row.label}
+                                  </span>
+                                  <span className="mt-0.5 block text-[var(--muted)]">
+                                    {format(parseISO(row.date), "d MMM yyyy", {
+                                      locale: dateLocale,
+                                    })}{" "}
+                                    · {row.sub}
+                                  </span>
+                                </button>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </ScrollArea>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
+
+        {viewMode === "timeline" ? (
+          <OccupancyTimeline
+            locale={locale}
+            state={state}
+            hierarchy={hierarchy}
+            selectedDate={selectedDate}
+            mode={mode}
+            yearOriginMonth={yearOriginMonth}
+            demoToday={DEMO_TODAY}
+            collapsedApts={collapsedApts}
+            onToggleApartment={toggleApt}
+            onOpenBed={setSelectedBedId}
+            onOpenApartment={setSelectedApartmentId}
+            onModeCycle={cycleMode}
+            highlightedBedIds={onlyAvailable ? availableBedIds : null}
+          />
+        ) : (
+          <div className="min-h-0 flex-1 overflow-auto px-4 pb-20 md:px-5">
+            <ApartmentMap
+              locale={locale}
+              items={mapItems}
+              selectedApartmentId={selectedApartmentId}
+              onSelectApartment={(id) =>
+                setSelectedApartmentId((prev) => (prev === id ? null : id))
+              }
+            />
+          </div>
+        )}
       </div>
+
+      <ApartmentDetailModal
+        locale={locale}
+        state={state}
+        item={selectedApartment}
+        open={selectedApartmentId !== null && selectedApartment !== null}
+        asOf={asOf}
+        onClose={() => setSelectedApartmentId(null)}
+        onOpenBed={setSelectedBedId}
+        onViewCalendar={() => {
+          setSelectedApartmentId(null);
+          setViewMode("timeline");
+        }}
+      />
 
       <BedDrawer
         bedId={selectedBedId}

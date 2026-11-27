@@ -1,20 +1,17 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import type { DocumentRecord } from "@/lib/types";
 
 export function DocumentPreview({
   doc,
   title,
   closeLabel,
-  demoLabel,
   onClose,
 }: {
   doc: DocumentRecord;
   title: string;
   closeLabel: string;
-  demoLabel: string;
   onClose: () => void;
 }) {
   return (
@@ -30,12 +27,10 @@ export function DocumentPreview({
           </Button>
         </div>
         <div className="space-y-3 p-4">
-          <Badge variant="secondary">{demoLabel}</Badge>
           <div className="rounded-md border border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-4">
             <h3 className="text-base font-semibold">{doc.title}</h3>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--foreground)]">
-              {doc.previewBody ??
-                `${doc.title}\n\n${doc.fileName}\n\nDemo document preview for Residence OS prototype.`}
+              {doc.previewBody ?? `${doc.title}\n\n${doc.fileName}`}
             </p>
           </div>
         </div>

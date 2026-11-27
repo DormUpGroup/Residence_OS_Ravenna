@@ -12,6 +12,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { roomTypeLabel, statusLabel } from "@/lib/i18n/enum-labels";
 
 export default function AccommodationPage() {
   const locale = useResidenceStore((s) => s.locale);
@@ -46,12 +47,12 @@ export default function AccommodationPage() {
           <CardDescription>{apartment?.code} · {locale === "it" ? "Piano" : "Floor"} {apartment?.floor}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <div className="flex justify-between gap-3"><span className="text-[var(--muted)]">{t.resident.room}</span><span className="font-medium">{room?.code} · {room?.type}</span></div>
+          <div className="flex justify-between gap-3"><span className="text-[var(--muted)]">{t.resident.room}</span><span className="font-medium">{room?.code} · {room ? roomTypeLabel(locale, room.type) : ""}</span></div>
           {room?.type === "twin" ? <div className="flex justify-between gap-3"><span className="text-[var(--muted)]">{t.resident.bed}</span><span className="font-medium">{bed?.code}</span></div> : null}
           <p className="text-xs text-[var(--muted)]">{room?.type === "twin" ? t.resident.twinBedNote : t.resident.singleBedNote}</p>
           {contract ? (
             <>
-              <div className="flex justify-between gap-3 border-t border-[var(--border)] pt-2"><span className="text-[var(--muted)]">{t.resident.contract}</span><Badge variant="outline">{contract.status.replaceAll("_", " ")}</Badge></div>
+              <div className="flex justify-between gap-3 border-t border-[var(--border)] pt-2"><span className="text-[var(--muted)]">{t.resident.contract}</span><Badge variant="outline">{statusLabel(locale, contract.status)}</Badge></div>
               <div className="flex justify-between gap-3"><span className="text-[var(--muted)]">{format(parseISO(contract.startDate), "d MMM yyyy", { locale: dateLocale })} → {format(parseISO(contract.endDate), "d MMM yyyy", { locale: dateLocale })}</span><span className="font-medium tabular-nums">{formatEuro(contract.monthlyRent, locale)}</span></div>
             </>
           ) : null}
@@ -61,7 +62,6 @@ export default function AccommodationPage() {
         <CardHeader><CardTitle>{t.resident.facilities}</CardTitle></CardHeader>
         <CardContent>
           <ul className="grid gap-2 text-sm">{t.resident.facilitiesList.map((item) => <li key={item} className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">{item}</li>)}</ul>
-          <Badge variant="secondary" className="mt-3">{t.resident.demoContent}</Badge>
         </CardContent>
       </Card>
       <Card>

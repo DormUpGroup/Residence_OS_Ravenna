@@ -45,7 +45,7 @@ export default function RequestsPage() {
       description: description.trim(),
       category,
       preferredAvailability: availability.trim() || undefined,
-      photoName: photoAttached ? "foto-problema-demo.jpg" : undefined,
+      photoName: photoAttached ? "foto-problema.jpg" : undefined,
     });
     if (id) {
       toast.success(t.resident.requestSubmitted);

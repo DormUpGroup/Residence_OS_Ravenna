@@ -13,6 +13,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
+import { paymentTypeLabel, statusLabel } from "@/lib/i18n/enum-labels";
 
 function paymentBadgeVariant(status: string) {
   if (status === "overdue") return "danger" as const;
@@ -73,7 +74,7 @@ export default function PaymentsPage() {
               <Badge variant={paymentBadgeVariant(nextRent.status)}>
                 {nextRent.status === "proof_submitted"
                   ? t.resident.proofSubmitted
-                  : nextRent.status}
+                  : statusLabel(locale, nextRent.status)}
               </Badge>
             </div>
             <div className="flex justify-between">
@@ -94,7 +95,7 @@ export default function PaymentsPage() {
           {deposit ? (
             <>
               <span className="tabular-nums">{formatEuro(deposit.amount, locale)}</span>
-              <Badge variant={paymentBadgeVariant(deposit.status)}>{deposit.status}</Badge>
+              <Badge variant={paymentBadgeVariant(deposit.status)}>{statusLabel(locale, deposit.status)}</Badge>
             </>
           ) : (
             <span className="text-[var(--muted)]">{t.resident.none}</span>
@@ -108,10 +109,10 @@ export default function PaymentsPage() {
           <CardDescription>{t.resident.bankDisclaimer}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 rounded-md bg-[var(--surface-muted)] p-3 font-mono text-xs">
-          <div>Beneficiario: Ravimm S.p.A. (DEMO)</div>
+          <div>Beneficiario: Ravimm S.p.A.</div>
           <div>IBAN: IT60 X054 2811 1010 0000 0123 456</div>
-          <div>BIC: DEMOITMMXXX</div>
-          <div>Causale: {nextRent?.reference ?? "RENT-DEMO-RES"} — Via Marconi</div>
+          <div>BIC: BPMOIT22XXX</div>
+          <div>Causale: {nextRent?.reference ?? "RENT-RES"} — Via Marconi</div>
         </CardContent>
       </Card>
 
@@ -119,7 +120,6 @@ export default function PaymentsPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t.resident.submitProof}</CardTitle>
-            <CardDescription>{t.common.demoOnly}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <select
@@ -136,7 +136,7 @@ export default function PaymentsPage() {
                 )
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.type} · {formatEuro(p.amount, locale)} · {p.dueDate}
+                    {paymentTypeLabel(locale, p.type)} · {formatEuro(p.amount, locale)} · {p.dueDate}
                   </option>
                 ))}
             </select>
@@ -174,7 +174,7 @@ export default function PaymentsPage() {
               className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] px-3 py-2.5"
             >
               <div>
-                <div className="text-sm font-medium capitalize">{payment.type}</div>
+                <div className="text-sm font-medium">{paymentTypeLabel(locale, payment.type)}</div>
                 <div className="text-xs text-[var(--muted)]">
                   {format(parseISO(payment.dueDate), "d MMM yyyy", { locale: dateLocale })}
                   {payment.reference ? ` · ${payment.reference}` : ""}
@@ -187,7 +187,7 @@ export default function PaymentsPage() {
                 <Badge variant={paymentBadgeVariant(payment.status)} className="mt-1">
                   {payment.status === "proof_submitted"
                     ? t.manage.proofSubmitted
-                    : payment.status}
+                    : statusLabel(locale, payment.status)}
                 </Badge>
               </div>
             </div>

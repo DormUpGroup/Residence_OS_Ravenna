@@ -42,9 +42,11 @@ export function PropertyPhoto({
 export function PropertyLogo({
   className,
   preload = false,
+  sizes = "120px",
 }: {
   className?: string;
   preload?: boolean;
+  sizes?: string;
 }) {
   const logo = getPropertyMedia("logo");
   return (
@@ -53,7 +55,7 @@ export function PropertyLogo({
         src={logo.src}
         alt={logo.alt.it}
         fill
-        sizes="120px"
+        sizes={sizes}
         preload={preload}
         className="object-contain object-left"
       />

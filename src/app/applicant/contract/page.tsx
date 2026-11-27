@@ -47,8 +47,8 @@ export default function ApplicantContractPage() {
           <CardTitle>{t.applicant.contractTitle}</CardTitle>
           <CardDescription>
             {locale === "it"
-              ? "Il contratto dimostrativo sarà disponibile dopo la verifica del deposito."
-              : "The demonstration contract becomes available after deposit verification."}
+              ? "Il contratto sarà disponibile dopo la verifica del deposito."
+              : "The contract becomes available after deposit verification."}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -68,20 +68,14 @@ export default function ApplicantContractPage() {
         <CardHeader>
           <CardTitle>
             {locale === "it"
-              ? "Contratto di locazione — bozza demo"
-              : "Accommodation contract — demo draft"}
+              ? "Contratto di locazione"
+              : "Accommodation contract"}
           </CardTitle>
           <CardDescription>
             {property.name} · {property.operator}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-sm leading-relaxed">
-          <p className="rounded-md bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
-            {locale === "it"
-              ? "Documento dimostrativo. Non ha valore legale e non costituisce firma elettronica."
-              : "Demonstration document. Not legally binding and not an electronic signature."}
-          </p>
-
           <div className="space-y-2">
             <div className="flex justify-between gap-3">
               <span className="text-[var(--muted)]">
@@ -133,8 +127,8 @@ export default function ApplicantContractPage() {
           <div className="space-y-2 border-t border-[var(--border)] pt-3 text-[var(--muted)]">
             <p>
               {locale === "it"
-                ? "Condizioni principali (demo): rispetto del regolamento di casa, uso corretto degli spazi comuni, pagamento del canone tramite bonifico entro il giorno 5 di ogni mese, restituzione del badge e della chiave al check-out."
-                : "Main conditions (demo): follow house rules, proper use of common areas, rent paid by bank transfer by the 5th of each month, return badge and key at check-out."}
+                ? "Condizioni principali: rispetto del regolamento di casa, uso corretto degli spazi comuni, pagamento del canone tramite bonifico entro il giorno 5 di ogni mese, restituzione del badge e della chiave al check-out."
+                : "Main conditions: follow house rules, proper use of common areas, rent paid by bank transfer by the 5th of each month, return badge and key at check-out."}
             </p>
           </div>
         </CardContent>

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { PropertyLogo } from "@/components/media/property-photo";
 import { Button } from "@/components/ui/button";
+import { secretariatDaysLabel } from "@/lib/property-labels";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
 
@@ -161,7 +162,7 @@ export function ManageSidebar() {
         <div className="border-t border-[var(--border)] p-3 text-[11px] text-[var(--muted)]">
           {property.operator}
           <br />
-          {property.secretariat.days} · {property.secretariat.hours}
+          {secretariatDaysLabel(locale)} · {property.secretariat.hours}
         </div>
       ) : null}
     </aside>

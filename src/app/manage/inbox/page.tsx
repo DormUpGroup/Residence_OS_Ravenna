@@ -3,16 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import {
-  AtSign,
-  Globe,
-  Mail,
-  MessageSquare,
-  Search,
-  Sparkles,
-  StickyNote,
-} from "lucide-react";
+import { Search, Sparkles, StickyNote } from "lucide-react";
 import { PageHeader } from "@/components/manage/page-header";
+import { PersonAvatar } from "@/components/media/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,11 +17,7 @@ import {
   getBedContext,
   suggestBedsForApplication,
 } from "@/lib/selectors";
-import {
-  draftAccommodationReply,
-  extractInquiry,
-  type InquiryExtraction,
-} from "@/lib/simulated-ai";
+import { draftAccommodationReply } from "@/lib/simulated-ai";
 import type { Conversation, MessageChannel, ResidenceState } from "@/lib/types";
 import { formatEuro } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -46,7 +35,7 @@ const CHANNELS: ChannelFilter[] = [
 
 function channelLabel(channel: MessageChannel, locale: "it" | "en") {
   const map: Record<MessageChannel, { it: string; en: string }> = {
-    wordpress: { it: "WordPress", en: "WordPress" },
+    wordpress: { it: "Web", en: "Web" },
     email: { it: "Email", en: "Email" },
     instagram: { it: "Instagram", en: "Instagram" },
     portal: { it: "Portale", en: "Portal" },
@@ -55,20 +44,23 @@ function channelLabel(channel: MessageChannel, locale: "it" | "en") {
   return map[channel][locale];
 }
 
-function ChannelIcon({ channel }: { channel: MessageChannel }) {
-  const className = "h-3.5 w-3.5 shrink-0";
-  switch (channel) {
-    case "wordpress":
-      return <Globe className={className} />;
-    case "email":
-      return <Mail className={className} />;
-    case "instagram":
-      return <AtSign className={className} />;
-    case "portal":
-      return <MessageSquare className={className} />;
-    default:
-      return <StickyNote className={className} />;
+function participantPerson(
+  conversation: Conversation,
+  applicants: ReturnType<typeof useResidenceStore.getState>["applicants"],
+  residents: ReturnType<typeof useResidenceStore.getState>["residents"],
+) {
+  if (conversation.participantType === "applicant" && conversation.participantId) {
+    const a = applicants.find((x) => x.id === conversation.participantId);
+    if (a) return { firstName: a.firstName, lastName: a.lastName };
   }
+  if (conversation.participantType === "resident" && conversation.participantId) {
+    const r = residents.find((x) => x.id === conversation.participantId);
+    if (r) return { firstName: r.firstName, lastName: r.lastName };
+  }
+  if (conversation.participantType === "internal") {
+    return { firstName: "Staff", lastName: "" };
+  }
+  return { firstName: "—", lastName: "" };
 }
 
 function participantName(
@@ -76,15 +68,8 @@ function participantName(
   applicants: ReturnType<typeof useResidenceStore.getState>["applicants"],
   residents: ReturnType<typeof useResidenceStore.getState>["residents"],
 ) {
-  if (conversation.participantType === "applicant" && conversation.participantId) {
-    const a = applicants.find((x) => x.id === conversation.participantId);
-    if (a) return `${a.firstName} ${a.lastName}`;
-  }
-  if (conversation.participantType === "resident" && conversation.participantId) {
-    const r = residents.find((x) => x.id === conversation.participantId);
-    if (r) return `${r.firstName} ${r.lastName}`;
-  }
-  return conversation.participantType === "internal" ? "Staff" : "—";
+  const person = participantPerson(conversation, applicants, residents);
+  return [person.firstName, person.lastName].filter(Boolean).join(" ");
 }
 
 export default function ManageInboxPage() {
@@ -101,16 +86,12 @@ export default function ManageInboxPage() {
   const markConversationRead = useResidenceStore((s) => s.markConversationRead);
   const sendReply = useResidenceStore((s) => s.sendReply);
   const addInternalNote = useResidenceStore((s) => s.addInternalNote);
-  const assignBedToApplication = useResidenceStore((s) => s.assignBedToApplication);
-
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("all");
   const [replyBody, setReplyBody] = useState("");
   const [aiDraftActive, setAiDraftActive] = useState(false);
   const [drafting, setDrafting] = useState(false);
-  const [extracting, setExtracting] = useState(false);
-  const [extraction, setExtraction] = useState<InquiryExtraction | null>(null);
 
   const dateLocale = locale === "it" ? it : enUS;
 
@@ -173,8 +154,6 @@ export default function ManageInboxPage() {
       markConversationRead(id);
       setReplyBody("");
       setAiDraftActive(false);
-      setExtraction(null);
-      setExtracting(false);
     },
     [markConversationRead],
   );
@@ -227,19 +206,6 @@ export default function ManageInboxPage() {
     if (!relatedApplication) return [];
     return suggestBedsForApplication(inventory, relatedApplication.id);
   }, [inventory, relatedApplication]);
-
-  const handleExtract = () => {
-    const inbound = [...threadMessages]
-      .reverse()
-      .find((m) => m.sender !== "staff" && !m.isInternalNote);
-    if (!inbound) return;
-    setExtracting(true);
-    setExtraction(null);
-    window.setTimeout(() => {
-      setExtraction(extractInquiry(inbound.body));
-      setExtracting(false);
-    }, 700);
-  };
 
   const handleDraftAi = () => {
     if (!selected || !participant || drafting) return;
@@ -323,7 +289,7 @@ export default function ManageInboxPage() {
 
       <div className="grid min-h-0 flex-1 border-t border-[var(--border)] lg:grid-cols-[minmax(240px,280px)_1fr_minmax(260px,300px)]">
         {/* Left — conversation list */}
-        <aside className="flex min-h-[280px] flex-col border-b border-[var(--border)] lg:min-h-0 lg:border-b-0 lg:border-r">
+        <aside className="flex min-h-[280px] min-w-0 flex-col overflow-hidden border-b border-[var(--border)] lg:min-h-0 lg:border-b-0 lg:border-r">
           <div className="space-y-2 border-b border-[var(--border)] p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--muted)]" />
@@ -358,8 +324,8 @@ export default function ManageInboxPage() {
               ))}
             </div>
           </div>
-          <ScrollArea className="min-h-0 flex-1">
-            <ul className="divide-y divide-[var(--border)]">
+          <ScrollArea className="min-h-0 w-full max-w-full flex-1">
+            <ul className="w-full max-w-full divide-y divide-[var(--border)]">
               {filteredConversations.length === 0 ? (
                 <li className="p-4 text-center text-xs text-[var(--muted)]">
                   {locale === "it"
@@ -368,56 +334,82 @@ export default function ManageInboxPage() {
                 </li>
               ) : (
                 filteredConversations.map((c) => {
-                  const name = participantName(c, applicants, residents);
+                  const person = participantPerson(c, applicants, residents);
+                  const name = [person.firstName, person.lastName]
+                    .filter(Boolean)
+                    .join(" ");
                   const active = c.id === effectiveSelectedId;
+                  const lastMessage = [...messages]
+                    .filter(
+                      (m) => m.conversationId === c.id && !m.isInternalNote,
+                    )
+                    .sort((a, b) => a.sentAt.localeCompare(b.sentAt))
+                    .at(-1);
+                  const preview = lastMessage
+                    ? lastMessage.body.replace(/\s+/g, " ").trim()
+                    : c.subject;
                   return (
-                    <li key={c.id}>
+                    <li key={c.id} className="min-w-0 max-w-full">
                       <button
                         type="button"
                         onClick={() => selectConversation(c.id)}
                         className={cn(
-                          "flex w-full flex-col gap-1 px-3 py-2.5 text-left transition-colors",
+                          "box-border flex w-full max-w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left transition-colors",
                           active
                             ? "bg-[var(--accent-soft)]/60"
                             : "hover:bg-[var(--surface-muted)]",
                         )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className={cn(
-                              "line-clamp-1 text-sm font-medium",
-                              c.unreadCount > 0
-                                ? "text-[var(--foreground)]"
-                                : "text-[var(--foreground)]/90",
-                            )}
-                          >
-                            {c.subject}
-                          </span>
-                          {c.unreadCount > 0 ? (
-                            <Badge
-                              variant="default"
-                              className="min-w-[1.25rem] justify-center px-1.5 text-[10px]"
+                        <PersonAvatar
+                          firstName={person.firstName}
+                          lastName={person.lastName}
+                          className="h-10 w-10"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-baseline gap-1.5">
+                            <span
+                              className={cn(
+                                "min-w-0 truncate text-sm",
+                                c.unreadCount > 0
+                                  ? "font-semibold text-[var(--foreground)]"
+                                  : "font-medium text-[var(--foreground)]",
+                              )}
                             >
-                              {c.unreadCount}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs text-[var(--muted)]">
-                            {name}
-                          </span>
-                          <span className="shrink-0 text-[10px] text-[var(--muted)]">
-                            {format(parseISO(c.updatedAt), "d MMM HH:mm", {
-                              locale: dateLocale,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--muted)]">
-                            <ChannelIcon channel={c.channel} />
-                            {channelLabel(c.channel, locale)}
-                          </span>
-                          <StatusBadge value={c.status} />
+                              {name}
+                            </span>
+                            <span className="shrink-0 text-[10px] uppercase tracking-wide text-[var(--muted)]/50">
+                              {channelLabel(c.channel, locale)}
+                            </span>
+                            <span
+                              className={cn(
+                                "ml-auto shrink-0 text-[11px] tabular-nums",
+                                c.unreadCount > 0
+                                  ? "font-medium text-[var(--accent)]"
+                                  : "text-[var(--muted)]",
+                              )}
+                            >
+                              {format(parseISO(c.updatedAt), "d MMM HH:mm", {
+                                locale: dateLocale,
+                              })}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex min-w-0 items-center gap-2">
+                            <p
+                              className={cn(
+                                "min-w-0 flex-1 truncate text-xs",
+                                c.unreadCount > 0
+                                  ? "text-[var(--foreground)]/75"
+                                  : "text-[var(--muted)]",
+                              )}
+                            >
+                              {preview}
+                            </p>
+                            {c.unreadCount > 0 ? (
+                              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 text-[10px] font-semibold text-white">
+                                {c.unreadCount}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </button>
                     </li>
@@ -438,11 +430,36 @@ export default function ManageInboxPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2">
-                <span className="truncate text-sm font-medium">{selected.subject}</span>
-                <span className="shrink-0 text-[11px] text-[var(--muted)]">
-                  {participantName(selected, applicants, residents)}
-                </span>
+              <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-2">
+                {(() => {
+                  const person = participantPerson(
+                    selected,
+                    applicants,
+                    residents,
+                  );
+                  return (
+                    <>
+                      <PersonAvatar
+                        firstName={person.firstName}
+                        lastName={person.lastName}
+                        className="h-8 w-8"
+                        textClassName="text-[10px]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-baseline gap-1.5">
+                          <span className="truncate text-sm font-medium">
+                            {[person.firstName, person.lastName]
+                              .filter(Boolean)
+                              .join(" ")}
+                          </span>
+                          <span className="shrink-0 text-[10px] uppercase tracking-wide text-[var(--muted)]/50">
+                            {channelLabel(selected.channel, locale)}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
               <ScrollArea className="min-h-0 flex-1 px-4 py-3">
                 <div className="space-y-3">
@@ -472,10 +489,17 @@ export default function ManageInboxPage() {
                       <div
                         key={msg.id}
                         className={cn(
-                          "flex",
+                          "flex items-end gap-2",
                           isStaff ? "justify-end" : "justify-start",
                         )}
                       >
+                        {!isStaff ? (
+                          <PersonAvatar
+                            name={msg.senderName}
+                            className="h-7 w-7"
+                            textClassName="text-[9px]"
+                          />
+                        ) : null}
                         <span
                           className={cn(
                             "max-w-[85%] rounded-lg border px-3 py-2 text-sm",
@@ -501,6 +525,13 @@ export default function ManageInboxPage() {
                             {msg.body}
                           </span>
                         </span>
+                        {isStaff ? (
+                          <PersonAvatar
+                            name={msg.senderName}
+                            className="h-7 w-7"
+                            textClassName="text-[9px]"
+                          />
+                        ) : null}
                       </div>
                     );
                   })}
@@ -519,8 +550,8 @@ export default function ManageInboxPage() {
                   <p className="mb-2 flex items-center gap-1 text-[11px] text-[var(--accent)]">
                     <Sparkles className="h-3 w-3" />
                     {locale === "it"
-                      ? "Bozza simulata — modifica e approva per inviare. Nessuna API esterna."
-                      : "Simulated draft — edit and approve to send. No external API."}
+                      ? "Bozza AI — modifica e approva per inviare."
+                      : "AI draft — edit and approve to send."}
                   </p>
                 ) : null}
                 <Textarea
@@ -581,69 +612,6 @@ export default function ManageInboxPage() {
               <p className="p-4 text-xs text-[var(--muted)]">—</p>
             ) : (
               <div className="space-y-4 p-4 text-sm">
-                <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
-                    {locale === "it" ? "Estrazione simulata" : "Simulated extraction"}
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="mt-2"
-                    onClick={handleExtract}
-                    disabled={extracting}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {extracting
-                      ? locale === "it"
-                        ? "Lettura…"
-                        : "Reading…"
-                      : locale === "it"
-                        ? "Estrai dati"
-                        : "Extract details"}
-                  </Button>
-                  {extraction ? (
-                    <p className="mt-2 text-xs leading-relaxed text-[var(--foreground)]">
-                      {locale === "it" ? extraction.summary.it : extraction.summary.en}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-[11px] text-[var(--muted)]">
-                      {locale === "it"
-                        ? "Classificazione locale sul testo del messaggio. Nessun modello esterno."
-                        : "Local classification of the message text. No external model."}
-                    </p>
-                  )}
-                  {suggestedBeds.length > 0 && relatedApplication ? (
-                    <div className="mt-2 space-y-1.5">
-                      <p className="text-[11px] text-[var(--muted)]">
-                        {locale === "it"
-                          ? "Letti liberi nel periodo richiesto"
-                          : "Free beds for the requested dates"}
-                      </p>
-                      {suggestedBeds.slice(0, 3).map((bed) => {
-                        const ctx = getBedContext(inventory, bed.id);
-                        const label = ctx
-                          ? `${ctx.apartment?.code ?? ""} · ${ctx.room?.code ?? ""} · ${bed.code}`
-                          : bed.code;
-                        return (
-                          <Button
-                            key={bed.id}
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            className="w-full justify-start"
-                            onClick={() => {
-                              const ok = assignBedToApplication(relatedApplication.id, bed.id);
-                              if (!ok) return;
-                            }}
-                          >
-                            {label}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
                     {selected.participantType === "resident"

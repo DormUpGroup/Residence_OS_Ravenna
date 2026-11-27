@@ -2,10 +2,13 @@
 
 import { PageHeader } from "@/components/manage/page-header";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import {
+  countryLabel,
+  paymentMethodsLabel,
+  secretariatDaysLabel,
+} from "@/lib/property-labels";
 import type { Locale } from "@/lib/types";
 import { useResidenceStore } from "@/store/use-residence-store";
 
@@ -45,8 +48,8 @@ export default function ManageSettingsPage() {
         title={t(locale, "Impostazioni", "Settings")}
         description={t(
           locale,
-          "Profilo struttura, lingua interfaccia e team demo.",
-          "Property profile, UI language, and demo team.",
+          "Profilo struttura, lingua interfaccia e team.",
+          "Property profile, UI language, and team.",
         )}
         crumbs={[
           { label: "Residence OS", href: "/" },
@@ -67,14 +70,17 @@ export default function ManageSettingsPage() {
               label={t(locale, "Indirizzo", "Address")}
               value={`${property.address}, ${property.city}`}
             />
-            <InfoRow label={t(locale, "Paese", "Country")} value={property.country} />
+            <InfoRow
+              label={t(locale, "Paese", "Country")}
+              value={countryLabel(locale, property.country)}
+            />
             <InfoRow
               label={t(locale, "Canali comunicazione", "Communication channels")}
               value={property.communicationChannels.join(" · ")}
             />
             <InfoRow
               label={t(locale, "Metodi di pagamento", "Payment methods")}
-              value={property.paymentMethods.join(" · ")}
+              value={paymentMethodsLabel(locale, property.paymentMethods)}
             />
           </CardContent>
         </Card>
@@ -106,10 +112,13 @@ export default function ManageSettingsPage() {
             <CardTitle>{t(locale, "Segreteria", "Secretariat")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <InfoRow label={t(locale, "Giorni", "Days")} value={property.secretariat.days} />
+            <InfoRow
+              label={t(locale, "Giorni", "Days")}
+              value={secretariatDaysLabel(locale)}
+            />
             <InfoRow label={t(locale, "Orari", "Hours")} value={property.secretariat.hours} />
             <p className="text-xs text-[var(--muted)]">
-              {t(locale, "Sola lettura — dal record demo condiviso.", "Read-only — from shared demo record.")}
+              {t(locale, "Sola lettura.", "Read-only.")}
             </p>
           </CardContent>
         </Card>
@@ -153,19 +162,8 @@ export default function ManageSettingsPage() {
                     {locale === "it" ? person.roleIt : person.roleEn}
                   </div>
                 </div>
-                <Badge variant="secondary" className="ml-auto">
-                  Demo
-                </Badge>
               </div>
             ))}
-            <Separator />
-            <p className="text-xs text-[var(--muted)]">
-              {t(
-                locale,
-                "Per ripristinare tutti i dati demo, usa il selettore ruoli flottante (in basso a destra) → «Ripristina dati demo».",
-                "To reset all demo data, use the floating role switcher (bottom-right) → «Reset demo data».",
-              )}
-            </p>
           </CardContent>
         </Card>
       </div>

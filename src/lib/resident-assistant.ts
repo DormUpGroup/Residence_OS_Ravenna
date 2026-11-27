@@ -159,16 +159,16 @@ export function replyForIntent(
       intent: "wifi",
       text:
         locale === "it"
-          ? "Il Wi-Fi è disponibile in residenza. Password e nomi rete reali non sono mostrati in questo prototipo dimostrativo. Per assistenza apri una richiesta Internet o contatta la segreteria."
-          : "Wi-Fi is available in the residence. Real network names and passwords are not shown in this demonstration prototype. Open an Internet request or contact the secretariat for help.",
+          ? "Il Wi-Fi è disponibile in residenza. Per password e nome rete apri una richiesta Internet o contatta la segreteria."
+          : "Wi-Fi is available in the residence. For the network name and password, open an Internet request or contact the secretariat.",
       offerStaffContact: true,
     },
     laundry: {
       intent: "laundry",
       text:
         locale === "it"
-          ? "La lavanderia accetta Satispay e terminali POS. Codici macchina e tariffe dettagliate non sono inventati qui: chiedi in segreteria se ti serve supporto operativo."
-          : "Laundry accepts Satispay and card terminals. Machine codes and detailed tariffs are not invented here — ask the secretariat for operational help.",
+          ? "La lavanderia accetta Satispay e terminali POS. Per supporto operativo chiedi in segreteria."
+          : "Laundry accepts Satispay and card terminals. Ask the secretariat for operational help.",
     },
     satispay: {
       intent: "satispay",
@@ -196,8 +196,8 @@ export function replyForIntent(
       mediaIds: ["study-room"],
       text:
         locale === "it"
-          ? "L'aula studio è uno spazio comune della residenza, con tavoli. In questo prototipo non ci sono orari di prenotazione."
-          : "The study room is a shared space in the residence, with tables. This prototype does not include booking hours.",
+          ? "L'aula studio è uno spazio comune della residenza, con tavoli. Per orari e disponibilità chiedi in segreteria."
+          : "The study room is a shared space in the residence, with tables. Ask the secretariat for hours and availability.",
     },
     coffee: {
       intent: "coffee",
@@ -221,8 +221,8 @@ export function replyForIntent(
       intent: "rent",
       text:
         locale === "it"
-          ? "L'affitto si paga con bonifico. Nella sezione Pagamenti trovi scadenze, storico e istruzioni dimostrative IBAN. La verifica della prova di pagamento è fatta dalla gestione."
-          : "Rent is paid by bank transfer. In Payments you will find due dates, history and fictional IBAN instructions. Proof-of-payment verification is handled by management.",
+          ? "L'affitto si paga con bonifico. Nella sezione Pagamenti trovi scadenze, storico e istruzioni IBAN. La verifica della prova di pagamento è fatta dalla gestione."
+          : "Rent is paid by bank transfer. In Payments you will find due dates, history and IBAN instructions. Proof-of-payment verification is handled by management.",
     },
     maintenance: {
       intent: "maintenance",
@@ -249,15 +249,15 @@ export function replyForIntent(
       intent: "checkout",
       text:
         locale === "it"
-          ? "Per il check-out puoi proporre una data di partenza in Rinnovo e partenza. Le istruzioni operative (restituzione badge/chiavi, verbale) sono nella guida e non chiudono automaticamente il contratto legale."
-          : "For check-out, propose a departure date under Renewal & departure. Operational instructions (badge/key return, handover) are in the guide and do not automatically finalize legal contract changes.",
+          ? "Per il check-out puoi proporre una data di partenza in Rinnovo e partenza. Le istruzioni operative (restituzione badge/chiavi, verbale) sono nella guida."
+          : "For check-out, propose a departure date under Renewal & departure. Operational instructions (badge/key return, handover) are in the guide.",
     },
     renewal: {
       intent: "renewal",
       text:
         locale === "it"
-          ? "Puoi richiedere un'estensione del soggiorno da Rinnovo e partenza. La richiesta appare nel workspace gestione; l'approvazione aggiorna i record condivisi senza finalizzare atti legali."
-          : "You can request a stay extension under Renewal & departure. The request appears in the management workspace; approval updates shared records without finalizing legal contracts.",
+          ? "Puoi richiedere un'estensione del soggiorno da Rinnovo e partenza. La richiesta appare nel workspace gestione per revisione."
+          : "You can request a stay extension under Renewal & departure. The request appears in the management workspace for review.",
     },
     staff: {
       intent: "staff",
@@ -271,16 +271,16 @@ export function replyForIntent(
       intent: "greeting",
       text:
         locale === "it"
-          ? "Ciao! Sono l'assistente dimostrativo di Via Marconi. Posso aiutarti su Wi-Fi, lavanderia, pagamenti, accessi, manutenzione e rinnovi — senza inventare password o codici reali."
-          : "Hi! I'm the Via Marconi demonstration assistant. I can help with Wi-Fi, laundry, payments, access, maintenance and renewals — without inventing real passwords or codes.",
+          ? "Ciao! Sono l'assistente di Via Marconi. Posso aiutarti su Wi-Fi, lavanderia, pagamenti, accessi, manutenzione e rinnovi."
+          : "Hi! I'm the Via Marconi assistant. I can help with Wi-Fi, laundry, payments, access, maintenance and renewals.",
     },
     unknown: {
       intent: "unknown",
       offerStaffContact: true,
       text:
         locale === "it"
-          ? "Non ho una risposta verificata per questa domanda nel prototipo. Posso metterti in contatto con lo staff dalla sezione Messaggi."
-          : "I don't have a verified answer for that in this prototype. I can connect you with staff from the Messages section.",
+          ? "Non ho una risposta per questa domanda. Posso metterti in contatto con lo staff dalla sezione Messaggi."
+          : "I don't have an answer for that. I can connect you with staff from the Messages section.",
     },
   };
 

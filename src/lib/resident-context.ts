@@ -1,6 +1,34 @@
 import type { ResidenceState } from "@/lib/types";
 
+type ResidentContext = {
+  resident: ResidenceState["residents"][number];
+  bed: ResidenceState["beds"][number] | undefined;
+  room: ResidenceState["rooms"][number] | undefined;
+  apartment: ResidenceState["apartments"][number] | undefined;
+  contract: ResidenceState["contracts"][number] | undefined;
+  payments: ResidenceState["payments"];
+  nextRent: ResidenceState["payments"][number] | undefined;
+  deposit: ResidenceState["payments"][number] | undefined;
+  outstanding: ResidenceState["payments"];
+  outstandingBalance: number;
+  maintenance: ResidenceState["maintenanceRequests"];
+  activeMaintenance: ResidenceState["maintenanceRequests"][number] | undefined;
+  announcements: ResidenceState["announcements"];
+  documents: ResidenceState["documents"];
+  conversations: ResidenceState["conversations"];
+  stayChanges: ResidenceState["stayChangeRequests"];
+};
+
+const contextCache = new WeakMap<ResidenceState, ResidentContext | null>();
+
 export function getActiveResidentContext(state: ResidenceState) {
+  if (contextCache.has(state)) return contextCache.get(state) ?? null;
+  const next = buildActiveResidentContext(state);
+  contextCache.set(state, next);
+  return next;
+}
+
+function buildActiveResidentContext(state: ResidenceState): ResidentContext | null {
   const resident = state.residents.find((r) => r.id === state.activeResidentId);
   if (!resident) return null;
   const bed = state.beds.find((b) => b.id === resident.bedId);

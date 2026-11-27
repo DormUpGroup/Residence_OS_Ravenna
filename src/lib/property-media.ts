@@ -134,8 +134,8 @@ export const PROPERTY_MEDIA: Record<PropertyMediaId, PropertyMedia> = {
   }),
   "single-room": asset("single-room", "single-room.jpg", 600, 600, {
     alt: {
-      it: "Anteprima della tipologia camera singola, Via Marconi, Ravenna. Non è una camera numerata specifica.",
-      en: "Single-room type preview, Via Marconi, Ravenna. Not a specific numbered room.",
+      it: "Camera singola, Via Marconi, Ravenna",
+      en: "Single room, Via Marconi, Ravenna",
     },
     sourceUrl:
       "https://astudentplace.com/wp-content/uploads/2026/09/via-marconi-a-student-place-appartamento-tipo-1-dettaglio-1-1.jpg",
@@ -169,8 +169,8 @@ export const PROPERTY_MEDIA: Record<PropertyMediaId, PropertyMedia> = {
   }),
   "twin-room": asset("twin-room", "twin-room.jpg", 1200, 801, {
     alt: {
-      it: "Anteprima della tipologia camera doppia, Via Marconi, Ravenna. Non è una camera numerata specifica.",
-      en: "Twin-room type preview, Via Marconi, Ravenna. Not a specific numbered room.",
+      it: "Camera doppia, Via Marconi, Ravenna",
+      en: "Twin room, Via Marconi, Ravenna",
     },
     sourceUrl: "https://www.ravennaedintorni.it/wp-content/uploads/2025/12/viamarconi3.jpg",
     source: "https://www.ravennaedintorni.it/",
@@ -324,6 +324,6 @@ export function getRoomGallery(roomType: RoomType): PropertyMedia[] {
 
 export function roomTypePreviewCaption(locale: Locale): string {
   return locale === "it"
-    ? "Anteprima della tipologia di camera, non di un appartamento numerato."
-    : "Preview of the room type, not of a specific numbered apartment.";
+    ? "Foto rappresentative della tipologia di camera"
+    : "Photos are representative of the room type";
 }

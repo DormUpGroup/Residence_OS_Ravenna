@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Residence OS — Via Marconi",
   description:
-    "Frontend-only prototype of Residence OS for Via Marconi — A Student Place, Ravenna.",
+    "Residence OS for Via Marconi — A Student Place, Ravenna.",
 };
 
 export default function RootLayout({

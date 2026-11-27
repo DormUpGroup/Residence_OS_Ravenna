@@ -210,8 +210,8 @@ export default function ManageAnnouncementsPage() {
             <p className="text-[11px] text-[var(--muted)]">
               {t(
                 locale,
-                "Gli avvisi con «Pubblicato» e audience residenti/tutti sono visibili nel portale (store condiviso).",
-                "Items marked Published with residents/all audience appear in the portal (shared store).",
+                "Gli avvisi con «Pubblicato» e audience residenti/tutti sono visibili nel portale.",
+                "Items marked Published with residents/all audience appear in the portal.",
               )}
             </p>
           </CardContent>

@@ -109,8 +109,8 @@ export default function ApplicantProfilePage() {
           ) : (
             <p className="text-sm text-[var(--muted)]">
               {locale === "it"
-                ? "Dopo il check-in simulato dalla gestione, questo profilo diventa l'account residente collegato — senza duplicati."
-                : "After simulated check-in by management, this profile becomes the linked resident account — no duplicates."}
+                ? "Dopo il check-in dalla gestione, questo profilo diventa l'account residente collegato."
+                : "After check-in by management, this profile becomes the linked resident account."}
             </p>
           )}
         </CardContent>
