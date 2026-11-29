@@ -37,7 +37,7 @@ After check-in, the resident dropdown follows the new resident. For the support 
 3. Choose **Simula richiesta dal sito**. The Erasmus message from Lea Hoffmann is stored as a WordPress conversation and a `new_inquiry` application.
 4. In **Inbox**, open that thread. **Estrai dati** shows language, student profile, single room, Ravenna, February–June. The dates match the application.
 5. Pick one of the free beds listed in the context panel (only beds free for those dates).
-6. **Bozza AI** drafts a reply that names that bed and its rent, or says nothing is free. **Approva e invia**.
+6. **Bozza risposta** drafts a reply that names that bed and its rent, or says nothing is free. **Approva e invia**.
 7. Open **Candidature**, select Lea Hoffmann, and choose **Invia offerta**. The offer message is also written into the shared thread.
 8. Demo control → Applicant → Lea Hoffmann. Accept the offer.
 9. Upload the simulated documents.

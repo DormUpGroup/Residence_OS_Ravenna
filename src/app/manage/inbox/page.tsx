@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { Search, Sparkles, StickyNote } from "lucide-react";
+import { PenLine, Search, StickyNote } from "lucide-react";
 import { PageHeader } from "@/components/manage/page-header";
 import { PersonAvatar } from "@/components/media/person-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -512,11 +512,6 @@ export default function ManageInboxPage() {
                             <span className="font-medium text-[var(--foreground)]">
                               {msg.senderName}
                             </span>
-                            {msg.aiDraft ? (
-                              <Badge variant="outline" className="text-[10px]">
-                                AI
-                              </Badge>
-                            ) : null}
                             {format(parseISO(msg.sentAt), "d MMM HH:mm", {
                               locale: dateLocale,
                             })}
@@ -540,7 +535,7 @@ export default function ManageInboxPage() {
               <div className="border-t border-[var(--border)] p-3">
                 {drafting ? (
                   <p className="mb-2 flex items-center gap-1 text-[11px] text-[var(--muted)]">
-                    <Sparkles className="h-3 w-3 animate-pulse" />
+                    <PenLine className="h-3 w-3 animate-pulse" />
                     {locale === "it"
                       ? "Bozza in preparazione…"
                       : "Preparing a draft…"}
@@ -548,10 +543,10 @@ export default function ManageInboxPage() {
                 ) : null}
                 {aiDraftActive ? (
                   <p className="mb-2 flex items-center gap-1 text-[11px] text-[var(--accent)]">
-                    <Sparkles className="h-3 w-3" />
+                    <PenLine className="h-3 w-3" />
                     {locale === "it"
-                      ? "Bozza AI — modifica e approva per inviare."
-                      : "AI draft — edit and approve to send."}
+                      ? "Bozza — modifica e approva per inviare."
+                      : "Draft — edit and approve to send."}
                   </p>
                 ) : null}
                 <Textarea
@@ -575,8 +570,8 @@ export default function ManageInboxPage() {
                     onClick={handleDraftAi}
                     disabled={!participant || drafting}
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {locale === "it" ? "Bozza AI" : "Draft AI reply"}
+                    <PenLine className="h-3.5 w-3.5" />
+                    {locale === "it" ? "Bozza risposta" : "Draft reply"}
                   </Button>
                   <Button
                     type="button"

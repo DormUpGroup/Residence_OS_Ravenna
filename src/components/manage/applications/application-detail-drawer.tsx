@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { Check, MoreHorizontal, Sparkles, X } from "lucide-react";
+import { Check, Lightbulb, MoreHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { RoomTypeCompactThumb } from "@/components/media/room-type-media";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -721,8 +721,8 @@ export function ApplicationDetailDrawer({
             {suggestedBeds.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--foreground)]">
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  {t(locale, "Suggerimenti AI", "AI suggestions")}
+                  <Lightbulb className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  {t(locale, "Suggerimenti", "Suggestions")}
                 </div>
                 <ul className="space-y-1">
                   {suggestedBeds.map((bed) => {

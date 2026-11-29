@@ -127,7 +127,7 @@ export default function ManageOverviewPage() {
           <CardHeader className="pb-2">
             <div className="flex items-center gap-2">
               <CardTitle>
-                {locale === "it" ? "Briefing AI giornaliero" : "AI daily briefing"}
+                {locale === "it" ? "Briefing giornaliero" : "Daily briefing"}
               </CardTitle>
             </div>
           </CardHeader>

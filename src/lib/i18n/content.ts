@@ -50,7 +50,7 @@ const PAIRS: ReadonlyArray<readonly [it: string, en: string]> = [
   ["Prenotazione annullata", "Cancelled reservation"],
   ["Posto bloccato per manutenzione", "Blocked bed for maintenance"],
   ["Manutenzione posto conclusa", "Cleared bed maintenance"],
-  ["Risposta AI approvata", "Approved AI reply"],
+  ["Bozza approvata", "Approved draft"],
   ["Risposta inviata", "Sent reply"],
 
   // Applications

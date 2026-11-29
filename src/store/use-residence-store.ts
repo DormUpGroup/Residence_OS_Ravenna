@@ -376,7 +376,7 @@ export const useResidenceStore = create<ResidenceStore>()(
             activityLog: pushActivity(
               state.activityLog,
               "Marianna",
-              asAiDraft ? "Approved AI reply" : "Sent reply",
+              asAiDraft ? "Approved draft" : "Sent reply",
               conversation.subject,
             ),
           };
