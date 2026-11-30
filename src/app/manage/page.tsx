@@ -105,45 +105,38 @@ export default function ManageOverviewPage() {
     <>
       <PageHeader
         title={locale === "it" ? "Panoramica operativa" : "Operational overview"}
-        description={
-          locale === "it"
-            ? "Metriche operative — Via Marconi"
-            : "Operational metrics — Via Marconi"
-        }
         crumbs={[
           { label: "Residence OS", href: "/" },
           { label: locale === "it" ? "Gestione" : "Manage" },
         ]}
-      />
-
-      <div className="space-y-4 p-4 md:p-6">
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="relative h-[88px] w-[140px] shrink-0 overflow-hidden rounded-md bg-[var(--surface-muted)]">
+        actions={
+          <div className="flex items-center gap-3">
+            <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-md bg-[var(--surface-muted)]">
               <PropertyPhoto
                 id="property-hero"
                 locale={locale}
-                sizes="140px"
+                sizes="96px"
                 preload
                 className="object-center"
               />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 text-left">
               <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted)]">
                 Residence OS
               </div>
               <div className="truncate text-sm font-semibold">{property.name}</div>
-              <div className="text-xs text-[var(--muted)]">{property.city}</div>
-              <div className="mt-1 text-[11px] tabular-nums text-[var(--muted)]">
-                {property.apartments}{" "}
+              <div className="text-[11px] tabular-nums text-[var(--muted)]">
+                {property.city} · {property.apartments}{" "}
                 {locale === "it" ? "appartamenti" : "apartments"} · {property.rooms}{" "}
                 {locale === "it" ? "camere" : "rooms"} · {property.beds}{" "}
                 {locale === "it" ? "posti" : "beds"}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        }
+      />
 
+      <div className="space-y-4 p-4 md:p-6">
         <div className="space-y-2">
           <button
             type="button"
