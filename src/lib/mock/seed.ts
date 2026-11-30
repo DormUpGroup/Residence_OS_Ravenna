@@ -1268,11 +1268,12 @@ export function createSeedState(): ResidenceState {
   const tasks: Task[] = [
     {
       id: "tsk-01",
+      trigger: "documents_uploaded",
       title: "Revisionare candidatura Sofia Martínez",
       status: "todo",
       priority: "high",
       category: "document_review",
-      dueDate: "2026-11-26",
+      dueDate: "2026-12-01",
       assignee: "Marianna",
       relatedType: "application",
       relatedId: "app-01",
@@ -1282,12 +1283,13 @@ export function createSeedState(): ResidenceState {
     },
     {
       id: "tsk-02",
+      trigger: "check_in_prep",
       title: "Check-in prep — badge Elena Rossi",
       description: "Replacement badge after loss report",
       status: "doing",
       priority: "medium",
       category: "check_in",
-      dueDate: "2026-11-25",
+      dueDate: "2026-12-03",
       assignee: "Alberto",
       relatedType: "resident",
       relatedId: "res-01",
@@ -1307,6 +1309,7 @@ export function createSeedState(): ResidenceState {
     },
     {
       id: "tsk-03",
+      trigger: "overdue_payment",
       title: "Sollecito pagamento Giulia Ferretti",
       status: "todo",
       priority: "high",
@@ -1321,11 +1324,12 @@ export function createSeedState(): ResidenceState {
     },
     {
       id: "tsk-04",
+      trigger: "maintenance",
       title: "Follow-up intervento A17",
       status: "doing",
-      priority: "medium",
+      priority: "high",
       category: "maintenance",
-      dueDate: "2026-11-27",
+      dueDate: "2026-12-02",
       assignee: "Alberto",
       relatedType: "maintenance",
       relatedId: "mnt-03",
@@ -1335,6 +1339,7 @@ export function createSeedState(): ResidenceState {
     },
     {
       id: "tsk-05",
+      trigger: "check_out_prep",
       title: "Check-out prep Giulia Ferretti",
       status: "todo",
       priority: "high",
@@ -1349,6 +1354,7 @@ export function createSeedState(): ResidenceState {
     },
     {
       id: "tsk-06",
+      trigger: "manual",
       title: "Pulizia A09 dopo partenza",
       status: "todo",
       priority: "medium",
@@ -1361,6 +1367,7 @@ export function createSeedState(): ResidenceState {
     },
     {
       id: "tsk-07",
+      trigger: "stay_extension",
       title: "Rinnovo contratto Mateo Silva",
       status: "todo",
       priority: "medium",

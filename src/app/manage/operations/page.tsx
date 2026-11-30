@@ -15,7 +15,14 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { DEMO_TODAY } from "@/lib/demo-clock";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import {
+  PRIORITY_ORDER,
+  compareTasks,
+  computeTaskPriority,
+  effectiveTaskPriority,
+} from "@/lib/task-priority";
 import type {
   Locale,
   MaintenanceRequest,
@@ -43,6 +50,26 @@ const TASK_CATEGORIES: TaskCategory[] = [
 ];
 
 const TASK_COLUMNS: TaskStatus[] = ["todo", "doing", "done"];
+
+function taskStatusLabel(locale: Locale, status: TaskStatus) {
+  const map: Record<TaskStatus, { it: string; en: string }> = {
+    todo: { it: "Da fare", en: "To do" },
+    doing: { it: "In corso", en: "In progress" },
+    done: { it: "Fatto", en: "Done" },
+  };
+  return map[status][locale];
+}
+
+function priorityLabel(locale: Locale, priority: TaskPriority | "auto") {
+  const map: Record<TaskPriority | "auto", { it: string; en: string }> = {
+    auto: { it: "Automatica", en: "Automatic" },
+    urgent: { it: "Urgente", en: "Urgent" },
+    high: { it: "Alta", en: "High" },
+    medium: { it: "Media", en: "Medium" },
+    low: { it: "Bassa", en: "Low" },
+  };
+  return map[priority][locale];
+}
 const ASSIGNEES = ["Alberto", "Marianna", "Cleaning team"] as const;
 
 function t(locale: Locale, itText: string, enText: string) {
@@ -65,33 +92,55 @@ function categoryLabel(locale: Locale, cat: TaskCategory) {
 
 function TaskCard({
   task,
+  priority,
   locale,
+  dragging,
   onSelect,
+  onDragStart,
+  onDragEnd,
 }: {
   task: Task;
+  priority: TaskPriority;
   locale: Locale;
+  dragging: boolean;
   onSelect: (id: string) => void;
+  onDragStart: (id: string) => void;
+  onDragEnd: () => void;
 }) {
   const dateLocale = locale === "it" ? it : enUS;
+  const overdue = task.dueDate ? task.status !== "done" && task.dueDate < format(DEMO_TODAY, "yyyy-MM-dd") : false;
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(task.id)}
-      className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition-colors hover:border-[var(--accent)]"
+    <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", task.id);
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart(task.id);
+      }}
+      onDragEnd={onDragEnd}
+      className={cn("cursor-grab active:cursor-grabbing", dragging && "opacity-40")}
     >
-      <div className="text-sm font-medium">{task.title}</div>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
-        <span>{categoryLabel(locale, task.category)}</span>
-        {task.dueDate ? (
-          <>
-            <span>·</span>
-            <span>{format(parseISO(task.dueDate), "d MMM", { locale: dateLocale })}</span>
-          </>
-        ) : null}
-        <StatusBadge value={task.priority} />
-      </div>
-      <div className="mt-1 text-[11px] text-[var(--muted)]">{task.assignee}</div>
-    </button>
+      <button
+        type="button"
+        onClick={() => onSelect(task.id)}
+        className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition-colors hover:border-[var(--accent)]"
+      >
+        <div className="text-sm font-medium">{task.title}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
+          <span>{categoryLabel(locale, task.category)}</span>
+          {task.dueDate ? (
+            <>
+              <span>·</span>
+              <span className={cn(overdue && "font-medium text-[var(--danger)]")}>
+                {format(parseISO(task.dueDate), "d MMM", { locale: dateLocale })}
+              </span>
+            </>
+          ) : null}
+          <StatusBadge value={priority} />
+        </div>
+        <div className="mt-1 text-[11px] text-[var(--muted)]">{task.assignee}</div>
+      </button>
+    </div>
   );
 }
 
@@ -107,7 +156,7 @@ function CreateTaskForm({
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<TaskCategory>("document_review");
   const [assignee, setAssignee] = useState<string>("Marianna");
-  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [priority, setPriority] = useState<TaskPriority | "auto">("auto");
   const [dueDate, setDueDate] = useState("");
   const [withChecklist, setWithChecklist] = useState(false);
 
@@ -172,11 +221,13 @@ function CreateTaskForm({
           <select
             className={selectClass}
             value={priority}
-            onChange={(e) => setPriority(e.target.value as TaskPriority)}
+            onChange={(e) => setPriority(e.target.value as TaskPriority | "auto")}
           >
-            <option value="low">low</option>
-            <option value="medium">medium</option>
-            <option value="high">high</option>
+            {(["auto", "urgent", "high", "medium", "low"] as const).map((p) => (
+              <option key={p} value={p}>
+                {priorityLabel(locale, p)}
+              </option>
+            ))}
           </select>
         </Field>
       </div>
@@ -256,7 +307,7 @@ function TaskDetailDrawer({
             >
               {TASK_COLUMNS.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {taskStatusLabel(locale, s)}
                 </option>
               ))}
             </select>
@@ -264,15 +315,24 @@ function TaskDetailDrawer({
           <Field label={t(locale, "Priorità", "Priority")}>
             <select
               className={selectClass}
-              value={task.priority}
+              value={task.priorityLocked ? task.priority : "auto"}
               onChange={(e) =>
-                updateTask(task.id, { priority: e.target.value as TaskPriority })
+                updateTask(task.id, { priority: e.target.value as TaskPriority | "auto" })
               }
             >
-              <option value="low">low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
+              {(["auto", "urgent", "high", "medium", "low"] as const).map((p) => (
+                <option key={p} value={p}>
+                  {priorityLabel(locale, p)}
+                </option>
+              ))}
             </select>
+            <p className="mt-1 text-[11px] text-[var(--muted)]">
+              {task.priorityLocked
+                ? t(locale, "Impostata manualmente", "Set manually")
+                : `${priorityLabel(locale, effectiveTaskPriority(task, DEMO_TODAY))} · ${
+                    computeTaskPriority(task, DEMO_TODAY).reason[locale]
+                  }`}
+            </p>
           </Field>
           <Field label={t(locale, "Assegnatario", "Assignee")} className="col-span-2">
             <select
@@ -497,14 +557,37 @@ export default function ManageOperationsPage() {
   const [section, setSection] = useState<"tasks" | "maintenance">("tasks");
   const [view, setView] = useState<"board" | "list">("board");
   const [categoryFilter, setCategoryFilter] = useState<TaskCategory | "all">("all");
+  const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "all">("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
+  const updateTask = useResidenceStore((s) => s.updateTask);
   const [createOpen, setCreateOpen] = useState(false);
 
+  // Most urgent first; each entry carries the priority actually in force (automatic or pinned).
   const filteredTasks = useMemo(() => {
-    return tasks.filter((tsk) =>
-      categoryFilter === "all" ? true : tsk.category === categoryFilter,
+    return tasks
+      .filter((tsk) => (categoryFilter === "all" ? true : tsk.category === categoryFilter))
+      .map((tsk) => ({ task: tsk, priority: effectiveTaskPriority(tsk, DEMO_TODAY) }))
+      .filter((entry) => (priorityFilter === "all" ? true : entry.priority === priorityFilter))
+      .sort((a, b) => compareTasks(a.task, b.task, DEMO_TODAY));
+  }, [tasks, categoryFilter, priorityFilter]);
+
+  function dropOn(status: TaskStatus, taskId: string | null) {
+    setDragOver(null);
+    setDraggingId(null);
+    if (!taskId) return;
+    const moved = tasks.find((x) => x.id === taskId);
+    if (!moved || moved.status === status) return;
+    updateTask(taskId, { status });
+    toast.success(
+      t(
+        locale,
+        `Attività spostata in «${taskStatusLabel(locale, status)}»`,
+        `Task moved to “${taskStatusLabel(locale, status)}”`,
+      ),
     );
-  }, [tasks, categoryFilter]);
+  }
 
   return (
     <>
@@ -567,24 +650,62 @@ export default function ManageOperationsPage() {
                   </option>
                 ))}
               </select>
+              <div className="flex rounded-md border border-[var(--border)] p-0.5" role="group" aria-label={t(locale, "Filtra per priorità", "Filter by priority")}>
+                {(["all", ...[...PRIORITY_ORDER].reverse()] as const).map((p) => (
+                  <Button
+                    key={p}
+                    type="button"
+                    size="sm"
+                    variant={priorityFilter === p ? "default" : "ghost"}
+                    aria-pressed={priorityFilter === p}
+                    onClick={() => setPriorityFilter(p)}
+                  >
+                    {p === "all" ? t(locale, "Tutte", "All") : priorityLabel(locale, p)}
+                  </Button>
+                ))}
+              </div>
               <Badge variant="outline">
                 {filteredTasks.length} {t(locale, "attività", "tasks")}
               </Badge>
+              {view === "board" ? (
+                <span className="text-xs text-[var(--muted)]">
+                  {t(
+                    locale,
+                    "Trascina una scheda per cambiarne lo stato.",
+                    "Drag a card to change its status.",
+                  )}
+                </span>
+              ) : null}
             </div>
 
             {view === "board" ? (
               <div className="grid gap-3 md:grid-cols-3">
                 {TASK_COLUMNS.map((col) => {
-                  const columnTasks = filteredTasks.filter((tsk) => tsk.status === col);
+                  const columnTasks = filteredTasks.filter((entry) => entry.task.status === col);
                   return (
-                    <TaskColumn key={col} title={col} count={columnTasks.length}>
+                    <TaskColumn
+                      key={col}
+                      title={taskStatusLabel(locale, col)}
+                      count={columnTasks.length}
+                      over={dragOver === col && draggingId !== null}
+                      onDragOver={() => setDragOver(col)}
+                      onDragLeave={() => setDragOver((v) => (v === col ? null : v))}
+                      onDrop={(id) => dropOn(col, id ?? draggingId)}
+                    >
                       <div className="space-y-2">
-                        {columnTasks.map((tsk) => (
+                        {columnTasks.map(({ task: tsk, priority: effective }) => (
                           <TaskCard
                             key={tsk.id}
                             task={tsk}
+                            priority={effective}
                             locale={locale}
+                            dragging={draggingId === tsk.id}
                             onSelect={setSelectedTaskId}
+                            onDragStart={setDraggingId}
+                            onDragEnd={() => {
+                              setDraggingId(null);
+                              setDragOver(null);
+                            }}
                           />
                         ))}
                       </div>
@@ -595,7 +716,7 @@ export default function ManageOperationsPage() {
             ) : (
               <Card>
                 <CardContent className="divide-y divide-[var(--border)] p-0">
-                  {filteredTasks.map((tsk) => (
+                  {filteredTasks.map(({ task: tsk, priority: effective }) => (
                     <button
                       key={tsk.id}
                       type="button"
@@ -606,9 +727,13 @@ export default function ManageOperationsPage() {
                         <div className="text-sm font-medium">{tsk.title}</div>
                         <div className="text-xs text-[var(--muted)]">
                           {categoryLabel(locale, tsk.category)} · {tsk.assignee}
+                          {tsk.dueDate ? ` · ${tsk.dueDate}` : ""}
                         </div>
                       </div>
-                      <StatusBadge value={tsk.status} />
+                      <div className="flex shrink-0 items-center gap-2">
+                        <StatusBadge value={effective} />
+                        <Badge variant="outline">{taskStatusLabel(locale, tsk.status)}</Badge>
+                      </div>
                     </button>
                   ))}
                 </CardContent>
@@ -676,14 +801,39 @@ function Field({
 function TaskColumn({
   title,
   count,
+  over,
+  onDragOver,
+  onDragLeave,
+  onDrop,
   children,
 }: {
   title: string;
   count: number;
+  over: boolean;
+  onDragOver: () => void;
+  onDragLeave: () => void;
+  onDrop: (taskId: string | null) => void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/20 p-2">
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        onDragOver();
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onDragLeave();
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDrop(e.dataTransfer.getData("text/plain") || null);
+      }}
+      className={cn(
+        "min-h-[160px] rounded-lg border bg-[var(--surface-muted)]/20 p-2 transition-colors",
+        over ? "border-[var(--accent)] bg-[var(--accent-soft)]/40" : "border-[var(--border)]",
+      )}
+    >
       <div className="mb-2 flex items-center justify-between px-1">
         <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
           {title}

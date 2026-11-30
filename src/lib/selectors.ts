@@ -15,6 +15,16 @@ import type {
   RoomType,
 } from "@/lib/types";
 import { DEMO_TODAY, demoDateIso } from "@/lib/demo-clock";
+import { compareTasks, effectiveTaskPriority } from "@/lib/task-priority";
+
+/** Open tasks, most urgent first, with the priority actually in force (automatic or pinned). */
+export function selectDailyPriorities(state: ResidenceState, limit = 6) {
+  return state.tasks
+    .filter((task) => task.status !== "done")
+    .sort((a, b) => compareTasks(a, b, DEMO_TODAY))
+    .slice(0, limit)
+    .map((task) => ({ task, priority: effectiveTaskPriority(task, DEMO_TODAY) }));
+}
 
 export function selectOverviewMetrics(state: ResidenceState) {
   const today = DEMO_TODAY;

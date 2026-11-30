@@ -52,7 +52,23 @@ export type DocumentCategory =
   | "receipt"
   | "other";
 export type TaskStatus = "todo" | "doing" | "done";
-export type TaskPriority = "low" | "medium" | "high";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+/** The administration event a task was created for; drives its urgency and its automatic status. */
+export type TaskTrigger =
+  | "new_application"
+  | "offer_accepted"
+  | "documents_uploaded"
+  | "payment_proof"
+  | "applicant_message"
+  | "resident_message"
+  | "maintenance"
+  | "stay_extension"
+  | "stay_departure"
+  | "overdue_payment"
+  | "check_in_prep"
+  | "check_out_prep"
+  | "contract_ready"
+  | "manual";
 export type TaskCategory =
   | "check_in"
   | "check_out"
@@ -336,8 +352,12 @@ export interface Task {
   category: TaskCategory;
   dueDate?: string;
   assignee: string;
-  relatedType?: "application" | "maintenance" | "resident" | "payment" | "contract";
+  relatedType?: "application" | "maintenance" | "resident" | "payment" | "contract" | "conversation";
   relatedId?: string;
+  /** Event the task was created for. Older records without it are inferred from category. */
+  trigger?: TaskTrigger;
+  /** True once staff picked a priority by hand; automatic urgency is then ignored. */
+  priorityLocked?: boolean;
   createdAt: string;
   checklist: ChecklistItem[];
   comments: TaskComment[];

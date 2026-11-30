@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import {
   apartmentOccupancy,
   draftDailyBriefing,
+  selectDailyPriorities,
   selectOverviewMetrics,
 } from "@/lib/selectors";
 import { formatEuro } from "@/lib/utils";
@@ -22,7 +23,7 @@ export default function ManageOverviewPage() {
   const state = useResidenceStore();
   const metrics = selectOverviewMetrics(state);
   const aptOcc = apartmentOccupancy(state);
-  const tasks = state.tasks.filter((t) => t.status !== "done").slice(0, 6);
+  const tasks = selectDailyPriorities(state);
   const briefing = draftDailyBriefing(state, locale);
   const dateLocale = locale === "it" ? it : enUS;
 
@@ -162,7 +163,7 @@ export default function ManageOverviewPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {tasks.map((task) => (
+              {tasks.map(({ task, priority }) => (
                 <Link
                   key={task.id}
                   href="/manage/operations"
@@ -175,7 +176,7 @@ export default function ManageOverviewPage() {
                       {task.dueDate ? ` · ${task.dueDate}` : ""}
                     </div>
                   </div>
-                  <StatusBadge value={task.priority} />
+                  <StatusBadge value={priority} />
                 </Link>
               ))}
             </CardContent>

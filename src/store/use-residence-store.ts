@@ -36,6 +36,7 @@ import type {
   Task,
   TaskCategory,
   TaskPriority,
+  TaskTrigger,
 } from "@/lib/types";
 import { CHECK_IN_CHECKLIST } from "@/lib/types";
 import {
@@ -54,6 +55,9 @@ import { formatEuro } from "@/lib/utils";
 import { DEMO_TODAY, demoNowIso } from "@/lib/demo-clock";
 import { localizeValue } from "@/lib/i18n/content";
 import { documentTypeLabel } from "@/lib/document-types";
+import { TASK_RULES, MAINTENANCE_DUE_DAYS, dueDateFromNow } from "@/lib/task-priority";
+import { applyTaskAutomation } from "@/lib/task-automation";
+import { deriveScheduledTasks } from "@/lib/task-priority";
 
 function uid(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -140,15 +144,20 @@ type ResidenceActions = {
     title: string;
     category: TaskCategory;
     assignee: string;
-    priority: TaskPriority;
+    /** "auto" lets the urgency rules decide; any level pins it by hand. */
+    priority: TaskPriority | "auto";
     dueDate?: string;
     description?: string;
     withCheckInChecklist?: boolean;
   }) => void;
   updateTask: (
     id: string,
-    patch: Partial<Pick<Task, "status" | "priority" | "assignee" | "title" | "description">>,
+    patch: Partial<Pick<Task, "status" | "assignee" | "title" | "description">> & {
+      priority?: TaskPriority | "auto";
+    },
   ) => void;
+  /** Creates the time-based tasks (overdue rent, upcoming check-in / check-out). */
+  syncScheduledTasks: () => void;
   toggleChecklistItem: (taskId: string, itemId: string) => void;
   addTaskComment: (taskId: string, author: string, body: string) => void;
   updateMaintenance: (
@@ -275,6 +284,18 @@ function createLocalizedSeed(): ResidenceState {
 
 const seed = createLocalizedSeed();
 
+// Task automation reacts to every state change; whole-state replacements (reset) must not
+// be mistaken for events.
+let taskAutomationSuspended = false;
+function suspendTaskAutomation(run: () => void) {
+  taskAutomationSuspended = true;
+  try {
+    run();
+  } finally {
+    taskAutomationSuspended = false;
+  }
+}
+
 export const useResidenceStore = create<ResidenceStore>()(
   persist(
     (set, get) => ({
@@ -305,7 +326,7 @@ export const useResidenceStore = create<ResidenceStore>()(
         const fresh = createSeedState();
         assertInventoryCounts(fresh);
         const { locale } = get();
-        set({ ...fresh, ...localizeCollections(locale, fresh), locale });
+        suspendTaskAutomation(() => set({ ...fresh, ...localizeCollections(locale, fresh), locale }));
       },
 
       addInternalNote: (conversationId, note) =>
@@ -1633,7 +1654,9 @@ export const useResidenceStore = create<ResidenceStore>()(
               title: input.title,
               description: input.description,
               status: "todo",
-              priority: input.priority,
+              priority: input.priority === "auto" ? TASK_RULES.manual.base : input.priority,
+              priorityLocked: input.priority !== "auto",
+              trigger: "manual" as const,
               category: input.category,
               dueDate: input.dueDate,
               assignee: input.assignee,
@@ -1649,9 +1672,39 @@ export const useResidenceStore = create<ResidenceStore>()(
         })),
 
       updateTask: (id, patch) =>
-        set((state) => ({
-          tasks: state.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
-        })),
+        set((state) => {
+          const { priority, ...rest } = patch;
+          return {
+            tasks: state.tasks.map((t) => {
+              if (t.id !== id) return t;
+              if (priority === undefined) return { ...t, ...rest };
+              // A hand-picked level pins the priority; "auto" hands it back to the rules.
+              return priority === "auto"
+                ? { ...t, ...rest, priorityLocked: false }
+                : { ...t, ...rest, priority, priorityLocked: true };
+            }),
+          };
+        }),
+
+      syncScheduledTasks: () =>
+        set((state) => {
+          const seeds = deriveScheduledTasks(state, DEMO_TODAY, state.locale);
+          if (seeds.length === 0) return {};
+          return {
+            tasks: [
+              ...seeds.map((seed) => ({
+                ...seed,
+                id: uid("tsk"),
+                status: "todo" as const,
+                priority: TASK_RULES[seed.trigger ?? "manual"].base,
+                createdAt: nowIso(),
+                checklist: [],
+                comments: [],
+              })),
+              ...state.tasks,
+            ],
+          };
+        }),
 
       toggleChecklistItem: (taskId, itemId) =>
         set((state) => ({
@@ -1687,11 +1740,12 @@ export const useResidenceStore = create<ResidenceStore>()(
           const current = state.maintenanceRequests.find((m) => m.id === id);
           const nextStatus = patch.status;
           const tasks =
-            nextStatus && current
+            (nextStatus || patch.priority) && current
               ? state.tasks.map((t) =>
                   t.relatedType === "maintenance" && t.relatedId === id
                     ? {
                         ...t,
+                        priority: patch.priority && !t.priorityLocked ? patch.priority : t.priority,
                         status:
                           nextStatus === "resolved" || nextStatus === "closed"
                             ? ("done" as const)
@@ -1776,10 +1830,11 @@ export const useResidenceStore = create<ResidenceStore>()(
               status: "todo" as const,
               priority: (input.priority ?? "medium") as TaskPriority,
               category: "maintenance" as TaskCategory,
-              dueDate: nowIso().slice(0, 10),
+              dueDate: dueDateFromNow(DEMO_TODAY, MAINTENANCE_DUE_DAYS[input.priority ?? "medium"]),
               assignee: "Alberto",
               relatedType: "maintenance" as const,
               relatedId: requestId,
+              trigger: "maintenance" as const,
               createdAt: nowIso(),
               checklist: [],
               comments: [],
@@ -2081,10 +2136,14 @@ export const useResidenceStore = create<ResidenceStore>()(
                 input.type === "extension"
                   ? ("contract_renewal" as TaskCategory)
                   : ("check_out" as TaskCategory),
-              dueDate: input.proposedDate,
+              dueDate: dueDateFromNow(
+                DEMO_TODAY,
+                TASK_RULES[input.type === "extension" ? "stay_extension" : "stay_departure"].dueInDays ?? 3,
+              ),
               assignee: "Marianna",
               relatedType: "contract" as const,
               relatedId: contract?.id,
+              trigger: (input.type === "extension" ? "stay_extension" : "stay_departure") as TaskTrigger,
               createdAt: nowIso(),
               checklist: [],
               comments: [],
@@ -2734,6 +2793,18 @@ export const useResidenceStore = create<ResidenceStore>()(
     },
   ),
 );
+
+// Create and advance admin tasks from what just happened (see src/lib/task-automation.ts).
+// Skipped while the persisted state is still loading, so a reload never replays old events.
+useResidenceStore.subscribe((state, prev) => {
+  if (taskAutomationSuspended || !useResidenceStore.persist.hasHydrated()) return;
+  const tasks = applyTaskAutomation(prev, state, {
+    today: DEMO_TODAY,
+    now: demoNowIso(),
+    newId: () => uid("tsk"),
+  });
+  if (tasks) useResidenceStore.setState({ tasks });
+});
 
 // Back-compat selector used by older pages
 export function selectOccupancyMetrics(state: ResidenceState) {
