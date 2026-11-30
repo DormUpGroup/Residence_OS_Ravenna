@@ -20,7 +20,8 @@ function statusVariant(
 }
 
 export default function ApplicantDocumentsPage() {
-  const { locale, applicant, checklist } = useActiveApplicant();
+  const { locale, applicant, checklist, application } = useActiveApplicant();
+  const canUpload = application?.status === "offer_accepted" || application?.status === "documents_pending";
   const uploadApplicantDocument = useResidenceStore((s) => s.uploadApplicantDocument);
   const t = getDictionary(locale);
 
@@ -51,6 +52,13 @@ export default function ApplicantDocumentsPage() {
           {t.applicant.documentsTitle}
         </h1>
         <p className="text-sm text-[var(--muted)]">{t.applicant.documentsHint}</p>
+        {!canUpload ? (
+          <p className="text-sm text-[var(--muted)]">
+            {locale === "it"
+              ? "I documenti vengono richiesti dopo l'accettazione dell'offerta."
+              : "Documents are requested after you accept the offer."}
+          </p>
+        ) : null}
       </section>
 
       <div className="grid gap-3 md:grid-cols-2">
@@ -90,7 +98,7 @@ export default function ApplicantDocumentsPage() {
                 {document?.notes && status === "rejected" ? (
                   <p className="text-xs text-[var(--danger)]">{document.notes}</p>
                 ) : null}
-                {status !== "approved" ? (
+                {status !== "approved" && canUpload ? (
                   <Button
                     className="min-h-11 w-full"
                     variant={status === "required" ? "default" : "outline"}

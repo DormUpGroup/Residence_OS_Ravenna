@@ -1,21 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { PropertyPhoto } from "@/components/media/property-photo";
+import { BED_DOT_CLASS, BedDots, bedKind } from "@/components/manage/bed-dots";
 import { PageHeader } from "@/components/manage/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   apartmentOccupancy,
-  draftDailyBriefing,
   selectDailyPriorities,
   selectOverviewMetrics,
 } from "@/lib/selectors";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { localizeContent } from "@/lib/i18n/content";
+import { taskDestination } from "@/lib/task-links";
 
 export default function ManageOverviewPage() {
   const locale = useResidenceStore((s) => s.locale);
@@ -24,8 +27,25 @@ export default function ManageOverviewPage() {
   const metrics = selectOverviewMetrics(state);
   const aptOcc = apartmentOccupancy(state);
   const tasks = selectDailyPriorities(state);
-  const briefing = draftDailyBriefing(state, locale);
+  const briefingItems = [
+    locale === "it"
+      ? `Occupazione ${metrics.occupied}/${metrics.totalBeds} (${metrics.occupancyRate}%)`
+      : `Occupancy ${metrics.occupied}/${metrics.totalBeds} (${metrics.occupancyRate}%)`,
+    locale === "it"
+      ? `${metrics.pendingApplications} candidature in corso`
+      : `${metrics.pendingApplications} applications in pipeline`,
+    locale === "it"
+      ? `${metrics.unansweredMessages} messaggi non letti`
+      : `${metrics.unansweredMessages} unread messages`,
+    locale === "it"
+      ? `${metrics.openMaintenance} richieste di manutenzione aperte`
+      : `${metrics.openMaintenance} open maintenance tickets`,
+    locale === "it"
+      ? `Priorità: ${metrics.pendingDeposits} depositi in attesa e ${metrics.upcomingArrivals} arrivi imminenti`
+      : `Priorities: ${metrics.pendingDeposits} pending deposit${metrics.pendingDeposits === 1 ? "" : "s"} and ${metrics.upcomingArrivals} upcoming arrival${metrics.upcomingArrivals === 1 ? "" : "s"}`,
+  ];
   const dateLocale = locale === "it" ? it : enUS;
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const metricsGrid = [
     {
@@ -124,36 +144,67 @@ export default function ManageOverviewPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[var(--accent)]/30 bg-[var(--accent-soft)]/40">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <CardTitle>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setDetailsOpen((v) => !v)}
+            aria-expanded={detailsOpen}
+            aria-controls="overview-metrics"
+            className="w-full rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/40 px-6 py-5 text-left transition-colors hover:border-[var(--accent)]"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-semibold">
                 {locale === "it" ? "Briefing giornaliero" : "Daily briefing"}
-              </CardTitle>
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--accent)]">
+                {detailsOpen
+                  ? locale === "it"
+                    ? "Nascondi dettagli"
+                    : "Hide details"
+                  : locale === "it"
+                    ? "Mostra dettagli"
+                    : "Show details"}
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${detailsOpen ? "rotate-180" : ""}`}
+                />
+              </span>
             </div>
-          </CardHeader>
-          <CardContent className="text-sm leading-relaxed text-[var(--foreground)]">
-            {briefing}
-          </CardContent>
-        </Card>
+            <p className="mt-3 text-sm text-[var(--muted)]">
+              {locale === "it" ? `Oggi a ${property.shortName}:` : `Today at ${property.shortName}:`}
+            </p>
+            <ul className="mt-2 space-y-1.5 text-base text-[var(--foreground)]">
+              {briefingItems.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </button>
 
-        <section className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-          {metricsGrid.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--accent)]"
+          {detailsOpen ? (
+            <section
+              id="overview-metrics"
+              className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5"
             >
-              <div className="text-[11px] uppercase tracking-wide text-[var(--muted)]">
-                {item.label}
-              </div>
-              <div className="mt-1 text-lg font-semibold tabular-nums">{item.value}</div>
-              {item.hint ? (
-                <div className="text-xs text-[var(--muted)]">{item.hint}</div>
-              ) : null}
-            </Link>
-          ))}
-        </section>
+              {metricsGrid.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--accent)]"
+                >
+                  <div className="text-[11px] uppercase tracking-wide text-[var(--muted)]">
+                    {item.label}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums">{item.value}</div>
+                  {item.hint ? (
+                    <div className="text-xs text-[var(--muted)]">{item.hint}</div>
+                  ) : null}
+                </Link>
+              ))}
+            </section>
+          ) : null}
+        </div>
 
         <div className="grid gap-4 xl:grid-cols-3">
           <Card className="xl:col-span-1">
@@ -166,7 +217,7 @@ export default function ManageOverviewPage() {
               {tasks.map(({ task, priority }) => (
                 <Link
                   key={task.id}
-                  href="/manage/operations"
+                  href={taskDestination(task)?.href ?? "/manage/operations"}
                   className="flex items-start justify-between gap-2 rounded-md border border-[var(--border)] px-2.5 py-2 hover:bg-[var(--surface-muted)]"
                 >
                   <div>
@@ -232,12 +283,23 @@ export default function ManageOverviewPage() {
             </CardHeader>
             <CardContent className="space-y-2">
               {state.activityLog.slice(0, 8).map((event) => (
-                <div key={event.id} className="border-b border-[var(--border)] pb-2 last:border-0">
-                  <div className="text-sm font-medium">{localizeContent(locale, event.label)}</div>
-                  <div className="text-[11px] text-[var(--muted)]">
-                    {localizeContent(locale, event.actor)}
-                    {event.detail ? ` · ${localizeContent(locale, event.detail)}` : ""}
+                <div
+                  key={event.id}
+                  className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-2 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{localizeContent(locale, event.label)}</div>
+                    <div className="text-[11px] text-[var(--muted)]">
+                      {localizeContent(locale, event.actor)}
+                      {event.detail ? ` · ${localizeContent(locale, event.detail)}` : ""}
+                    </div>
                   </div>
+                  <time
+                    dateTime={event.at}
+                    className="shrink-0 pt-0.5 text-right text-[11px] tabular-nums text-[var(--muted)]"
+                  >
+                    {format(parseISO(event.at), "d MMM yyyy, HH:mm", { locale: dateLocale })}
+                  </time>
                 </div>
               ))}
             </CardContent>
@@ -255,30 +317,45 @@ export default function ManageOverviewPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 xl:grid-cols-9">
-              {aptOcc.map(({ apartment, occupied, total }) => (
-                <Link
-                  key={apartment.id}
-                  href="/manage/occupancy"
-                  className="flex aspect-square flex-col justify-between rounded-md border border-[var(--border)] p-3 hover:border-[var(--accent)]"
-                >
-                  <span className="text-sm font-semibold">{apartment.code}</span>
-                  <span className="text-lg font-semibold leading-none tabular-nums text-[var(--foreground)]">
-                    {occupied}
-                    <span className="text-sm font-normal text-[var(--muted)]">/{total}</span>
-                  </span>
-                  <div className="flex items-center gap-1.5" aria-hidden>
-                    {Array.from({ length: total }, (_, i) => (
-                      <span
-                        key={i}
-                        className={`h-2 w-2 rounded-full ${
-                          i < occupied
-                            ? "bg-[var(--accent)]"
-                            : "bg-[var(--border)]"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </Link>
+              {aptOcc.map(({ apartment, beds, total }) => {
+                const free = beds.filter((b) => bedKind(apartment, b) === "free").length;
+                return (
+                  <Link
+                    key={apartment.id}
+                    href="/manage/occupancy"
+                    aria-label={
+                      locale === "it"
+                        ? `${apartment.code}: ${free} posti liberi su ${total}`
+                        : `${apartment.code}: ${free} of ${total} places free`
+                    }
+                    className={`flex aspect-[4/3] flex-col justify-between rounded-md border border-[var(--border)] p-3 hover:border-[var(--accent)] ${
+                      free === 0 ? "bg-[var(--surface-muted)] text-[var(--muted)]" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <span className="text-sm font-semibold">{apartment.code}</span>
+                      <span className="text-lg font-semibold leading-none tabular-nums">
+                        {free}
+                        <span className="text-sm font-normal text-[var(--muted)]">/{total}</span>
+                      </span>
+                    </div>
+                    <BedDots apartment={apartment} beds={beds} className="justify-center" />
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
+              {(
+                [
+                  ["free", "Libero", "Free"],
+                  ["taken", "Occupato", "Occupied"],
+                  ["blocked", "Manutenzione / non disponibile", "Maintenance / unavailable"],
+                ] as const
+              ).map(([kind, it, en]) => (
+                <span key={en} className="inline-flex items-center gap-1.5">
+                  <span className={`h-2.5 w-2.5 rounded-full ${BED_DOT_CLASS[kind]}`} />
+                  {locale === "it" ? it : en}
+                </span>
               ))}
             </div>
           </CardContent>

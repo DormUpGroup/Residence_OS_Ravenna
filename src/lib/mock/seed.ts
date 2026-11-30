@@ -1514,6 +1514,8 @@ export function createSeedState(): ResidenceState {
     messages,
     maintenanceRequests,
     stayChangeRequests,
+    bedChangeRequests: [],
+    activeStaff: "Marianna",
     tasks,
     announcements,
     notifications,

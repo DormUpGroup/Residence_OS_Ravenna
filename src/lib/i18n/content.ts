@@ -20,6 +20,8 @@ const PAIRS: ReadonlyArray<readonly [it: string, en: string]> = [
   ["Passata alla verifica disponibilità", "Moved to availability review"],
   ["Disponibilità verificata", "Availability reviewed"],
   ["Offerta inviata", "Offer sent"],
+  ["Cambio stato manuale", "Manual status change"],
+  ["Cambio stato manuale annullato", "Manual status change reverted"],
   ["Offerta accettata", "Offer accepted"],
   ["Documenti richiesti", "Documents requested"],
   ["Deposito verificato — contratto pronto", "Deposit verified — contract ready"],

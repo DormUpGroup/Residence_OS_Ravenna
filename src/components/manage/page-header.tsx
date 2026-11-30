@@ -40,14 +40,12 @@ export function PageHeader({
           ))}
         </nav>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-base font-semibold text-[var(--foreground)]">{title}</h1>
-          {description ? (
-            <p className="mt-0.5 text-xs text-[var(--muted)]">{description}</p>
-          ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-base font-semibold text-[var(--foreground)]">{title}</h1>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {description ? <p className="text-xs text-[var(--muted)]">{description}</p> : null}
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
     </div>
   );

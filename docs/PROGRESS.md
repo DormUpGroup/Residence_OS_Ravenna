@@ -184,3 +184,11 @@ Last updated: 2026-11-26 (demo blockers: resident selector, switcher overlay, de
 3. Keep inventory counts exact (18 / 36 / 44).
 4. Storage key: `residence-os-ravenna-v7` (reset demo if schema drifts).
 5. Update this checklist when features ship.
+
+## Workflow guards, deep links and unread markers
+
+- Tasks open the place where the work is done (`src/lib/task-links.ts`): application drawer, resident, payment row, contract, inbox conversation, maintenance request. A "Details" button keeps the status drawer.
+- Manual application stage changes go through a confirmation dialog, are logged under the active staff member (topbar switch) in Recent activity, and can be reverted while still the latest event.
+- After the offer is sent the bed changes only through a request the applicant accepts or declines (`bedChangeRequests`); applicants upload documents only after accepting the offer; stage actions follow the applicant's step (offer reminder vs document reminder).
+- Left-menu counters count unread manager notifications per category; inside the category the item is highlighted light yellow until clicked (`src/lib/nav-unread.ts`, `src/hooks/use-unread-targets.ts`). Notification links carry the record id.
+- Overview: briefing card expands to the metric tiles; bed suggestions show one card per apartment with a selectable dot per bed.

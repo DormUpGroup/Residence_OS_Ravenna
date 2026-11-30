@@ -7,7 +7,8 @@ import {
   createSeedState,
   DEMO_STORAGE_KEY,
 } from "@/lib/mock/seed";
-import { bedHasConflict, getBedContext, stayExtensionSlot } from "@/lib/selectors";
+import { notificationCategory, notificationTarget } from "@/lib/nav-unread";
+import { applicationStatusLabel, bedHasConflict, findAvailableBeds, getBedContext, stayExtensionSlot } from "@/lib/selectors";
 import {
   applicantDocsApproved,
   getOfferContext,
@@ -36,6 +37,8 @@ import type {
   Task,
   TaskCategory,
   TaskPriority,
+  NotificationItem,
+  StaffName,
   TaskTrigger,
 } from "@/lib/types";
 import { CHECK_IN_CHECKLIST } from "@/lib/types";
@@ -46,6 +49,7 @@ import {
   WEBSITE_APPLICANT_EMAIL,
   classifyMaintenance,
   draftMissingDocumentReminder,
+  draftOfferReminder,
   draftSentOfferMessage,
   extractInquiry,
   residentInquiryBody,
@@ -93,6 +97,10 @@ type ResidenceActions = {
   setSidebarCollapsed: (collapsed: boolean) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
+  /** Opening a menu category clears its unread counter. */
+  markCategoryNotificationsRead: (category: string) => void;
+  /** Clicking a highlighted item clears just that item's unread marker. */
+  markTargetNotificationsRead: (category: string, targetId: string) => void;
   resetDemoData: () => void;
 
   addInternalNote: (conversationId: string, note: string) => void;
@@ -115,8 +123,15 @@ type ResidenceActions = {
     profileType: "student" | "professional";
     notes?: string;
   }) => string;
-  updateApplicationStatus: (id: string, status: ApplicationStatus) => void;
+/** Staff override of the stage: only the status moves, nothing else is triggered. */
+  changeApplicationStatusManually: (id: string, status: ApplicationStatus) => boolean;
+  /** Undoes the latest manual stage change while it is still the current state. */
+  rollbackApplicationStatus: (id: string) => boolean;
+  setActiveStaff: (name: StaffName) => void;
   assignBedToApplication: (applicationId: string, bedId: string) => boolean;
+  /** After the offer: proposes another bed; it applies only if the applicant accepts. */
+  requestBedChange: (applicationId: string, bedId: string) => boolean;
+  respondBedChange: (requestId: string, accept: boolean) => boolean;
   sendOffer: (applicationId: string) => boolean;
   acceptOffer: (applicationId: string) => boolean;
   declineOffer: (applicationId: string) => boolean;
@@ -223,6 +238,8 @@ type ResidenceActions = {
   setBedMaintenance: (bedId: string, blocked: boolean) => boolean;
 
   confirmDemoContract: (applicationId: string) => boolean;
+  /** Nudges the applicant about an offer that has not been answered yet. */
+  sendOfferReminder: (applicationId: string) => boolean;
   sendDocumentReminder: (applicationId: string) => boolean;
   approveApplicantDocuments: (applicantId: string) => number;
   simulateWebsiteApplication: () => {
@@ -276,6 +293,19 @@ function localizeCollections(locale: Locale, state: ResidenceState): Partial<Res
   return out as Partial<ResidenceState>;
 }
 
+/** Stages in which the applicant may upload documents. */
+const DOCUMENT_UPLOAD_STATUSES = new Set<ApplicationStatus>(["offer_accepted", "documents_pending"]);
+
+/** Stages after the offer went out: the bed can then change only with the applicant's consent. */
+const BED_CHANGE_STATUSES = new Set<ApplicationStatus>([
+  "offer_sent",
+  "offer_accepted",
+  "documents_pending",
+  "deposit_pending",
+  "contract_ready",
+  "confirmed",
+]);
+
 function createLocalizedSeed(): ResidenceState {
   const fresh = createSeedState();
   assertInventoryCounts(fresh);
@@ -314,6 +344,30 @@ export const useResidenceStore = create<ResidenceStore>()(
             n.id === id ? { ...n, read: true } : n,
           ),
         })),
+
+      markCategoryNotificationsRead: (category) =>
+        set((state) => {
+          const touched = state.notifications.some(
+            (n) => !n.read && notificationCategory(n.href) === category,
+          );
+          if (!touched) return state;
+          return {
+            notifications: state.notifications.map((n) =>
+              !n.read && notificationCategory(n.href) === category ? { ...n, read: true } : n,
+            ),
+          };
+        }),
+
+      markTargetNotificationsRead: (category, targetId) =>
+        set((state) => {
+          const hit = (n: NotificationItem) =>
+            !n.read && notificationTarget(n.href)?.category === category &&
+            notificationTarget(n.href)?.id === targetId;
+          if (!state.notifications.some(hit)) return state;
+          return {
+            notifications: state.notifications.map((n) => (hit(n) ? { ...n, read: true } : n)),
+          };
+        }),
 
       markAllNotificationsRead: () =>
         set((state) => ({
@@ -463,32 +517,81 @@ export const useResidenceStore = create<ResidenceStore>()(
         return applicationId;
       },
 
-      updateApplicationStatus: (id, status) =>
-        set((state) => ({
-          applications: state.applications.map((app) =>
-            app.id === id
+      setActiveStaff: (activeStaff) => set({ activeStaff }),
+
+      changeApplicationStatusManually: (id, status) => {
+        const state = get();
+        const app = state.applications.find((a) => a.id === id);
+        if (!app || app.status === status) return false;
+        const applicant = state.applicants.find((a) => a.id === app.applicantId);
+        const who = state.activeStaff;
+        const detail = `${applicant ? `${applicant.firstName} ${applicant.lastName}: ` : ""}${applicationStatusLabel(app.status, state.locale)} → ${applicationStatusLabel(status, state.locale)}`;
+        set((s) => ({
+          applications: s.applications.map((a) =>
+            a.id === id
               ? {
-                  ...app,
+                  ...a,
                   status,
                   timeline: [
-                    ...app.timeline,
+                    ...a.timeline,
                     {
                       id: uid("atl"),
                       at: nowIso(),
-                      actor: "Staff",
-                      label: `Status → ${status}`,
+                      actor: who,
+                      label: "Manual status change",
+                      detail,
+                      manual: true,
+                      fromStatus: app.status,
+                      toStatus: status,
                     },
                   ],
                 }
-              : app,
+              : a,
           ),
-          activityLog: pushActivity(state.activityLog, "Staff", "Updated application status", status),
-        })),
+          activityLog: pushActivity(s.activityLog, who, "Manual status change", detail),
+        }));
+        return true;
+      },
+
+      rollbackApplicationStatus: (id) => {
+        const state = get();
+        const app = state.applications.find((a) => a.id === id);
+        const last = app?.timeline[app.timeline.length - 1];
+        if (!app || !last?.manual || !last.fromStatus || last.toStatus !== app.status) return false;
+        const applicant = state.applicants.find((a) => a.id === app.applicantId);
+        const who = state.activeStaff;
+        const detail = `${applicant ? `${applicant.firstName} ${applicant.lastName}: ` : ""}${applicationStatusLabel(app.status, state.locale)} → ${applicationStatusLabel(last.fromStatus, state.locale)}`;
+        set((s) => ({
+          applications: s.applications.map((a) =>
+            a.id === id
+              ? {
+                  ...a,
+                  status: last.fromStatus!,
+                  // The reverted entry stops being "latest manual", so it cannot be undone twice.
+                  timeline: [
+                    ...a.timeline.map((e) => (e.id === last.id ? { ...e, manual: false } : e)),
+                    {
+                      id: uid("atl"),
+                      at: nowIso(),
+                      actor: who,
+                      label: "Manual status change reverted",
+                      detail,
+                    },
+                  ],
+                }
+              : a,
+          ),
+          activityLog: pushActivity(s.activityLog, who, "Manual status change reverted", detail),
+        }));
+        return true;
+      },
 
       assignBedToApplication: (applicationId, bedId) => {
         const state = get();
         const app = state.applications.find((a) => a.id === applicationId);
         if (!app) return false;
+        // After the offer, a bed change goes through requestBedChange (applicant consent).
+        if (BED_CHANGE_STATUSES.has(app.status)) return false;
         if (
           bedHasConflict(
             state.reservations,
@@ -564,10 +667,152 @@ export const useResidenceStore = create<ResidenceStore>()(
         return true;
       },
 
+      requestBedChange: (applicationId, bedId) => {
+        const state = get();
+        const app = state.applications.find((a) => a.id === applicationId);
+        if (!app?.assignedBedId || app.assignedBedId === bedId) return false;
+        if (!BED_CHANGE_STATUSES.has(app.status)) return false;
+        if (state.bedChangeRequests.some((r) => r.applicationId === applicationId && r.status === "pending")) {
+          return false;
+        }
+        // Free for the stay dates (a bed occupied today may still be free by move-in).
+        const free = findAvailableBeds(state, {
+          startDate: app.preferredMoveIn,
+          endDate: app.preferredMoveOut,
+        });
+        if (!free.some((b) => b.id === bedId)) return false;
+        const applicant = state.applicants.find((a) => a.id === app.applicantId);
+        set((s) => ({
+          bedChangeRequests: [
+            {
+              id: uid("bcr"),
+              applicationId,
+              fromBedId: app.assignedBedId!,
+              toBedId: bedId,
+              status: "pending" as const,
+              createdAt: nowIso(),
+            },
+            ...s.bedChangeRequests,
+          ],
+          applications: s.applications.map((a) =>
+            a.id === applicationId
+              ? {
+                  ...a,
+                  timeline: [
+                    ...a.timeline,
+                    {
+                      id: uid("atl"),
+                      at: nowIso(),
+                      actor: "Staff",
+                      label: "Bed change proposed",
+                      detail: bedId,
+                    },
+                  ],
+                }
+              : a,
+          ),
+          notifications: [
+            {
+              id: uid("ntf"),
+              role: "applicant" as const,
+              title: s.locale === "it" ? "Proposta di cambio letto" : "Bed change proposed",
+              body:
+                applicant?.preferredLanguage === "en" || s.locale === "en"
+                  ? "We suggest another bed. Please review it."
+                  : "Ti proponiamo un altro letto. Rivedi la proposta.",
+              createdAt: nowIso(),
+              read: false,
+              href: "/applicant/offer",
+            },
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(s.activityLog, "Staff", "Proposed bed change", bedId),
+        }));
+        return true;
+      },
+
+      respondBedChange: (requestId, accept) => {
+        const state = get();
+        const request = state.bedChangeRequests.find((r) => r.id === requestId);
+        if (!request || request.status !== "pending") return false;
+        const app = state.applications.find((a) => a.id === request.applicationId);
+        if (!app) return false;
+        const stillFree = findAvailableBeds(state, {
+          startDate: app.preferredMoveIn,
+          endDate: app.preferredMoveOut,
+        }).some((b) => b.id === request.toBedId);
+        const applies = accept && stillFree;
+        set((s) => ({
+          bedChangeRequests: s.bedChangeRequests.map((r) =>
+            r.id === requestId
+              ? { ...r, status: applies ? ("accepted" as const) : ("declined" as const), respondedAt: nowIso() }
+              : r,
+          ),
+          reservations: applies
+            ? s.reservations.map((r) =>
+                r.applicantId === app.applicantId && r.bedId === request.fromBedId
+                  ? { ...r, bedId: request.toBedId }
+                  : r,
+              )
+            : s.reservations,
+          beds: applies
+            ? s.beds.map((b) =>
+                b.id === request.toBedId && b.status === "available"
+                  ? { ...b, status: "reserved" as const }
+                  : b.id === request.fromBedId && b.status === "reserved"
+                    ? { ...b, status: "available" as const }
+                    : b,
+              )
+            : s.beds,
+          applications: s.applications.map((a) =>
+            a.id === app.id
+              ? {
+                  ...a,
+                  assignedBedId: applies ? request.toBedId : a.assignedBedId,
+                  timeline: [
+                    ...a.timeline,
+                    {
+                      id: uid("atl"),
+                      at: nowIso(),
+                      actor: "Applicant",
+                      label: applies ? "Bed change accepted" : "Bed change declined",
+                      detail: request.toBedId,
+                    },
+                  ],
+                }
+              : a,
+          ),
+          notifications: [
+            {
+              id: uid("ntf"),
+              role: "manager" as const,
+              title:
+                s.locale === "it"
+                  ? applies ? "Cambio letto accettato" : "Cambio letto rifiutato"
+                  : applies ? "Bed change accepted" : "Bed change declined",
+              body: request.toBedId,
+              createdAt: nowIso(),
+              read: false,
+              href: `/manage/applications?id=${app.id}`,
+            },
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(
+            s.activityLog,
+            "Applicant",
+            applies ? "Accepted bed change" : "Declined bed change",
+            request.toBedId,
+          ),
+        }));
+        return applies || !accept;
+      },
+
       sendOffer: (applicationId) => {
         const state = get();
         const app = state.applications.find((a) => a.id === applicationId);
         if (!app?.assignedBedId) return false;
+        // An offer goes out once; later stages never send it again.
+        if (app.status !== "new_inquiry" && app.status !== "availability_review") return false;
         const applicant = state.applicants.find((a) => a.id === app.applicantId);
         const bedCtx = getBedContext(state, app.assignedBedId);
         const bedLabel = bedCtx
@@ -712,7 +957,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: `${applicant.firstName} ${applicant.lastName}`,
               createdAt: nowIso(),
               read: false,
-              href: "/manage/applications",
+              href: `/manage/applications?id=${applicationId}`,
             },
             ...s.notifications,
           ],
@@ -771,7 +1016,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: `${applicant.firstName} ${applicant.lastName}`,
               createdAt: nowIso(),
               read: false,
-              href: "/manage/applications",
+              href: `/manage/applications?id=${applicationId}`,
             },
             ...s.notifications,
           ],
@@ -790,6 +1035,8 @@ export const useResidenceStore = create<ResidenceStore>()(
         const applicant = state.applicants.find((a) => a.id === applicantId);
         const app = state.applications.find((a) => a.applicantId === applicantId);
         if (!applicant || !app) return false;
+        // Documents are requested only once the offer was accepted.
+        if (!DOCUMENT_UPLOAD_STATUSES.has(app.status)) return false;
         const requirement = requirementsForApplicant(applicant).find(
           (r) => r.key === requirementKey,
         );
@@ -884,7 +1131,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                 body: `${applicant.firstName} ${applicant.lastName} — ${requirement.title.en}`,
                 createdAt: nowIso(),
                 read: false,
-                href: "/manage/contracts",
+                href: `/manage/applications?id=${app.id}`,
               },
               ...s.notifications,
             ],
@@ -937,7 +1184,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: `${applicant.firstName} ${applicant.lastName}`,
               createdAt: nowIso(),
               read: false,
-              href: "/manage/applications",
+              href: `/manage/applications?id=${applicationId}`,
             },
             {
               id: uid("ntf"),
@@ -1018,11 +1265,66 @@ export const useResidenceStore = create<ResidenceStore>()(
         return true;
       },
 
+      sendOfferReminder: (applicationId) => {
+        const state = get();
+        const app = state.applications.find((a) => a.id === applicationId);
+        const applicant = state.applicants.find((a) => a.id === app?.applicantId);
+        if (!app || !applicant || app.status !== "offer_sent") return false;
+        const replyLocale = applicant.preferredLanguage ?? state.locale;
+        const body = draftOfferReminder({ locale: replyLocale, name: applicant.firstName });
+        const existing = state.conversations.find(
+          (c) =>
+            c.applicationId === app.id ||
+            (c.participantType === "applicant" && c.participantId === applicant.id),
+        );
+        const conversationId = existing?.id ?? uid("cnv");
+        set((s) => ({
+          conversations: existing
+            ? s.conversations.map((c) =>
+                c.id === conversationId
+                  ? { ...c, updatedAt: nowIso(), status: "pending" as const, applicationId: app.id }
+                  : c,
+              )
+            : [
+                ...s.conversations,
+                {
+                  id: conversationId,
+                  subject: replyLocale === "it" ? "Offerta di alloggio" : "Accommodation offer",
+                  participantType: "applicant" as const,
+                  participantId: applicant.id,
+                  channel: "email" as const,
+                  status: "pending" as const,
+                  updatedAt: nowIso(),
+                  unreadCount: 0,
+                  applicationId: app.id,
+                  internalNotes: [],
+                },
+              ],
+          messages: [
+            ...s.messages,
+            {
+              id: uid("msg"),
+              conversationId,
+              sender: "staff" as const,
+              senderName: "Marianna",
+              body,
+              sentAt: nowIso(),
+              channel: existing?.channel ?? ("email" as const),
+              aiDraft: true,
+            },
+          ],
+          activityLog: pushActivity(s.activityLog, "Marianna", "Sent offer reminder", applicant.email),
+        }));
+        return true;
+      },
+
       sendDocumentReminder: (applicationId) => {
         const state = get();
         const app = state.applications.find((a) => a.id === applicationId);
         const applicant = state.applicants.find((a) => a.id === app?.applicantId);
         if (!app || !applicant || app.missingDocuments.length === 0) return false;
+        // Documents are requested only after the offer was accepted.
+        if (app.status !== "offer_accepted" && app.status !== "documents_pending") return false;
         const replyLocale = applicant.preferredLanguage ?? state.locale;
         const body = draftMissingDocumentReminder({
           locale: replyLocale,
@@ -1243,7 +1545,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: body.slice(0, 120),
               createdAt: nowIso(),
               read: false,
-              href: "/manage/inbox",
+              href: `/manage/inbox?conversation=${cnvId}`,
             },
             ...s.notifications,
           ],
@@ -1849,7 +2151,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: `${resident.firstName} ${resident.lastName}: ${title}`,
               createdAt: nowIso(),
               read: false,
-              href: "/manage#maintenance",
+              href: `/manage/operations?section=maintenance&request=${requestId}`,
             },
             ...s.notifications,
           ],
@@ -1919,7 +2221,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                     body: body.slice(0, 120),
                     createdAt: nowIso(),
                     read: false,
-                    href: "/manage#maintenance",
+                    href: `/manage/operations?section=maintenance&request=${id}`,
                   },
                   ...state.notifications,
                 ],
@@ -2000,7 +2302,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                 body: payment.reference ?? payment.id,
                 createdAt: nowIso(),
                 read: false,
-                href: "/manage/payments",
+                href: `/manage/payments?payment=${payment.id}`,
               },
               ...state.notifications,
             ],
@@ -2069,7 +2371,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: body.slice(0, 120),
               createdAt: nowIso(),
               read: false,
-              href: "/manage#inbox",
+              href: `/manage/inbox?conversation=${cnvId}`,
             },
             ...s.notifications,
           ],
@@ -2165,7 +2467,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: `${resident.firstName} ${resident.lastName} → ${input.proposedDate}`,
               createdAt: nowIso(),
               read: false,
-              href: "/manage#residents",
+              href: `/manage/residents?id=${resident.id}`,
             },
             ...s.notifications,
           ],
@@ -2435,7 +2737,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: "Lea Hoffmann — camera singola",
               createdAt: at,
               read: false,
-              href: "/manage/inbox",
+              href: `/manage/inbox?conversation=${conversationId}`,
             },
             ...s.notifications,
           ],
@@ -2546,7 +2848,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: "Noah Berg",
               createdAt: at,
               read: false,
-              href: "/manage/inbox",
+              href: `/manage/inbox?conversation=${conversationId}`,
             },
             ...s.notifications,
           ],
@@ -2622,7 +2924,7 @@ export const useResidenceStore = create<ResidenceStore>()(
               body: `${resident.firstName} ${resident.lastName}`,
               createdAt: at,
               read: false,
-              href: "/manage/inbox",
+              href: `/manage/inbox?conversation=${conversationId}`,
             },
             ...s.notifications,
           ],
@@ -2779,6 +3081,8 @@ export const useResidenceStore = create<ResidenceStore>()(
         messages: state.messages,
         maintenanceRequests: state.maintenanceRequests,
         stayChangeRequests: state.stayChangeRequests,
+        bedChangeRequests: state.bedChangeRequests,
+        activeStaff: state.activeStaff,
         tasks: state.tasks,
         announcements: state.announcements,
         notifications: state.notifications,

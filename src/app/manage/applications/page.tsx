@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
@@ -38,6 +38,8 @@ import {
 } from "@/lib/selectors";
 import type { Application, ApplicationStatus, Locale, ResidenceState } from "@/lib/types";
 import { APPLICATION_PIPELINE } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { roomTypeLabel } from "@/lib/i18n/enum-labels";
 
@@ -69,12 +71,14 @@ function ApplicationCard({
   docItems,
   locale,
   state,
+  isNew,
   onSelect,
 }: {
   application: Application;
   docItems: ApplicationDocItem[];
   locale: Locale;
   state: ResidenceState;
+  isNew?: boolean;
   onSelect: (id: string) => void;
 }) {
   const missingDocs = summarizeDocChecklist(docItems).missing;
@@ -87,7 +91,10 @@ function ApplicationCard({
     <button
       type="button"
       onClick={() => onSelect(application.id)}
-      className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-muted)]"
+      className={cn(
+        "w-full rounded-md border border-[var(--border)] p-2.5 text-left transition-colors hover:border-[var(--accent)]",
+        isNew ? NEW_ITEM_CLASS : "bg-[var(--surface)] hover:bg-[var(--surface-muted)]",
+      )}
     >
       <div className="text-sm font-medium text-[var(--foreground)]">{name}</div>
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
@@ -326,12 +333,15 @@ function ApplicationsPageContent() {
 
   const dateLocale = locale === "it" ? it : enUS;
 
+  const { isNew, seen } = useUnreadTargets("/manage/applications");
+
   const openApplication = useCallback(
     (id: string) => {
+      seen(id);
       setSelectedId(id);
       router.replace(`/manage/applications?id=${id}`, { scroll: false });
     },
-    [router],
+    [router, seen],
   );
 
   const closeApplication = useCallback(() => {
@@ -344,10 +354,18 @@ function ApplicationsPageContent() {
     urlId && state.applications.some((a) => a.id === urlId) ? urlId : null;
   const effectiveSelectedId = selectedId ?? selectedFromUrl;
 
+  // Arriving by link (e.g. from a task) also counts as having seen the item.
+  useEffect(() => {
+    if (effectiveSelectedId) seen(effectiveSelectedId);
+  }, [effectiveSelectedId, seen]);
+
   const pipelineApps = useMemo(
     () =>
-      state.applications.filter((a) =>
-        (APPLICATION_PIPELINE as ApplicationStatus[]).includes(a.status),
+      // Once checked in, the person is a resident and leaves the admission pipeline.
+      state.applications.filter(
+        (a) =>
+          a.status !== "checked_in" &&
+          (APPLICATION_PIPELINE as ApplicationStatus[]).includes(a.status),
       ),
     [state.applications],
   );
@@ -506,7 +524,10 @@ function ApplicationsPageContent() {
                   return (
                     <tr
                       key={app.id}
-                      className="h-12 cursor-pointer whitespace-nowrap border-b border-[var(--border)] hover:bg-[var(--surface-muted)]"
+                      className={cn(
+                        "h-12 cursor-pointer whitespace-nowrap border-b border-[var(--border)]",
+                        isNew(app.id) ? NEW_ITEM_CLASS : "hover:bg-[var(--surface-muted)]",
+                      )}
                       onClick={() => openApplication(app.id)}
                     >
                       <td className="px-3 py-2.5 font-medium">{name}</td>
@@ -568,6 +589,7 @@ function ApplicationsPageContent() {
                           docItems={docItemsById.get(app.id) ?? []}
                           locale={locale}
                           state={state}
+                          isNew={isNew(app.id)}
                           onSelect={openApplication}
                         />
                       ))}

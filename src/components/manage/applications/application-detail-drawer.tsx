@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { RoomTypeCompactThumb } from "@/components/media/room-type-media";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
@@ -28,6 +29,7 @@ import { useResidenceStore } from "@/store/use-residence-store";
 import { localizeContent } from "@/lib/i18n/content";
 import { paymentTypeLabel } from "@/lib/i18n/enum-labels";
 import { DocumentChecklist } from "@/components/manage/applications/document-status";
+import { BedDots } from "@/components/manage/bed-dots";
 import { getApplicationDocChecklist, summarizeDocChecklist } from "@/lib/applicant";
 import { roomTypeLabel } from "@/lib/i18n/enum-labels";
 
@@ -46,7 +48,8 @@ type WorkflowActionId =
   | "verify_deposit"
   | "confirm_contract"
   | "check_in"
-  | "reminder";
+  | "reminder"
+  | "offer_reminder";
 
 type WorkflowAction = {
   id: WorkflowActionId;
@@ -80,7 +83,13 @@ function resolveWorkflowActions(opts: {
   hasAssignedBed: boolean;
   hasPendingDocs: boolean;
   hasMissingDocs: boolean;
-}): { primary: WorkflowAction | null; secondary: WorkflowAction[]; overflow: WorkflowAction[] } {
+}): {
+  primary: WorkflowAction | null;
+  secondary: WorkflowAction[];
+  overflow: WorkflowAction[];
+  /** Shown when the next move belongs to the applicant, so staff know to wait. */
+  hint: { it: string; en: string } | null;
+} {
   const catalog: Record<WorkflowActionId, WorkflowAction> = {
     send_offer: {
       id: "send_offer",
@@ -112,15 +121,18 @@ function resolveWorkflowActions(opts: {
       labelIt: "Promemoria documenti",
       labelEn: "Document reminder",
     },
+    offer_reminder: {
+      id: "offer_reminder",
+      labelIt: "Promemoria offerta",
+      labelEn: "Offer reminder",
+    },
   };
 
   const available = new Set<WorkflowActionId>();
 
   if (
     opts.hasAssignedBed &&
-    (opts.status === "new_inquiry" ||
-      opts.status === "availability_review" ||
-      opts.status === "offer_sent")
+    (opts.status === "new_inquiry" || opts.status === "availability_review")
   ) {
     available.add("send_offer");
   }
@@ -130,13 +142,15 @@ function resolveWorkflowActions(opts: {
   ) {
     available.add("approve_docs");
   }
+  // Documents are requested only after the applicant accepted the offer.
   if (
     opts.hasMissingDocs &&
-    (opts.status === "offer_accepted" ||
-      opts.status === "documents_pending" ||
-      opts.status === "offer_sent")
+    (opts.status === "offer_accepted" || opts.status === "documents_pending")
   ) {
     available.add("reminder");
+  }
+  if (opts.status === "offer_sent") {
+    available.add("offer_reminder");
   }
   if (opts.status === "deposit_pending") {
     available.add("verify_deposit");
@@ -155,6 +169,7 @@ function resolveWorkflowActions(opts: {
     "confirm_contract",
     "check_in",
     "reminder",
+    "offer_reminder",
   ];
 
   let primary: WorkflowAction | null = null;
@@ -170,10 +185,40 @@ function resolveWorkflowActions(opts: {
     .filter((id) => available.has(id))
     .map((id) => catalog[id]);
 
+  // When the next step is the applicant's, say so instead of offering unrelated actions.
+  const waiting: Partial<Record<ApplicationStatus, { it: string; en: string }>> = {
+    offer_sent: {
+      it: "Offerta inviata: attendi la risposta del candidato. Puoi solo ricordargli l'offerta.",
+      en: "Offer sent: wait for the applicant's reply. You can only remind them about the offer.",
+    },
+    offer_accepted: {
+      it: "Offerta accettata: attendi il caricamento dei documenti.",
+      en: "Offer accepted: waiting for the applicant to upload documents.",
+    },
+    documents_pending: {
+      it: "In attesa dei documenti del candidato.",
+      en: "Waiting for the applicant's documents.",
+    },
+    deposit_pending: {
+      it: "In attesa del pagamento del deposito: verifica quando i fondi sono arrivati.",
+      en: "Waiting for the deposit: verify once the funds have arrived.",
+    },
+    contract_ready: {
+      it: "In attesa della firma del contratto da parte del candidato.",
+      en: "Waiting for the applicant to sign the contract.",
+    },
+  };
+  const waitingOnApplicant =
+    opts.status === "offer_sent" ||
+    opts.status === "deposit_pending" ||
+    opts.status === "contract_ready" ||
+    !primary;
+
   return {
     primary,
     secondary: remaining.slice(0, 1),
     overflow: remaining.slice(1),
+    hint: waitingOnApplicant ? (waiting[opts.status] ?? null) : null,
   };
 }
 
@@ -328,13 +373,21 @@ export function ApplicationDetailDrawer({
   locale: Locale;
 }) {
   const state = useResidenceStore();
-  const updateApplicationStatus = useResidenceStore((s) => s.updateApplicationStatus);
+  const changeStatusManually = useResidenceStore((s) => s.changeApplicationStatusManually);
+  const rollbackStatus = useResidenceStore((s) => s.rollbackApplicationStatus);
+  const activeStaff = useResidenceStore((s) => s.activeStaff);
+  // A manual stage move waits here for confirmation (or a revert of the last one).
+  const [statusDialog, setStatusDialog] = useState<
+    { kind: "change"; to: ApplicationStatus } | { kind: "revert" } | null
+  >(null);
   const assignBedToApplication = useResidenceStore((s) => s.assignBedToApplication);
+  const requestBedChange = useResidenceStore((s) => s.requestBedChange);
   const sendOffer = useResidenceStore((s) => s.sendOffer);
   const verifyDepositForApplication = useResidenceStore((s) => s.verifyDepositForApplication);
   const completeCheckIn = useResidenceStore((s) => s.completeCheckIn);
   const confirmDemoContract = useResidenceStore((s) => s.confirmDemoContract);
   const sendDocumentReminder = useResidenceStore((s) => s.sendDocumentReminder);
+  const sendOfferReminder = useResidenceStore((s) => s.sendOfferReminder);
   const approveApplicantDocuments = useResidenceStore((s) => s.approveApplicantDocuments);
 
   const application = state.applications.find((a) => a.id === applicationId);
@@ -343,6 +396,16 @@ export function ApplicationDetailDrawer({
   const [pickBedOverride, setPickBedOverride] = useState<string | null>(null);
   const pickBedId = pickBedOverride ?? application?.assignedBedId ?? "";
   const setPickBedId = (id: string) => setPickBedOverride(id);
+
+  // After the offer the bed is fixed unless the applicant agrees to a proposed change.
+  const bedLocked = application
+    ? ["offer_sent", "offer_accepted", "documents_pending", "deposit_pending", "contract_ready", "confirmed"].includes(
+        application.status,
+      )
+    : false;
+  const pendingBedChange = state.bedChangeRequests.find(
+    (r) => r.applicationId === applicationId && r.status === "pending",
+  );
 
   const availableBeds = useMemo(() => {
     if (!application) return [];
@@ -357,6 +420,16 @@ export function ApplicationDetailDrawer({
     if (!applicationId) return [];
     return suggestBedsForApplication(state, applicationId);
   }, [state, applicationId]);
+
+  // One card per apartment (those holding a suggested bed); its dots are the apartment's beds.
+  const suggestedApartments = useMemo(() => {
+    const roomIds = new Set(suggestedBeds.map((x) => x.roomId));
+    const apartmentIds = new Set(
+      state.rooms.filter((r) => roomIds.has(r.id)).map((r) => r.apartmentId),
+    );
+    return state.apartments.filter((a) => apartmentIds.has(a.id));
+  }, [suggestedBeds, state.rooms, state.apartments]);
+  const availableBedIds = useMemo(() => new Set(availableBeds.map((x) => x.id)), [availableBeds]);
 
   const relatedPayments = useMemo(() => {
     if (!applicant) return [];
@@ -385,7 +458,12 @@ export function ApplicationDetailDrawer({
 
   const workflow = useMemo(() => {
     if (!application) {
-      return { primary: null, secondary: [] as WorkflowAction[], overflow: [] as WorkflowAction[] };
+      return {
+        primary: null,
+        secondary: [] as WorkflowAction[],
+        overflow: [] as WorkflowAction[],
+        hint: null,
+      };
     }
     return resolveWorkflowActions({
       status: application.status,
@@ -416,14 +494,34 @@ export function ApplicationDetailDrawer({
     (pickBedId ? getBedContext(state, pickBedId)?.room?.type : undefined) ??
     application.preferredRoomType;
 
-  function handleStatusChange(status: ApplicationStatus) {
-    updateApplicationStatus(application!.id, status);
-    toast.success(t(locale, "Stato aggiornato", "Status updated"));
+  const lastEvent = application.timeline[application.timeline.length - 1];
+  const canRevert = Boolean(
+    lastEvent?.manual && lastEvent.fromStatus && lastEvent.toStatus === application.status,
+  );
+
+  function confirmStatusDialog() {
+    if (!statusDialog) return;
+    if (statusDialog.kind === "change") {
+      changeStatusManually(application!.id, statusDialog.to);
+      toast.success(t(locale, "Stato aggiornato manualmente", "Status changed manually"));
+    } else {
+      rollbackStatus(application!.id);
+      toast.success(t(locale, "Cambio annullato", "Change reverted"));
+    }
+    setStatusDialog(null);
   }
 
   function handleAssignBed() {
     if (!pickBedId) {
       toast.error(t(locale, "Seleziona un posto letto", "Select a bed"));
+      return;
+    }
+    if (bedLocked) {
+      const ok = requestBedChange(application!.id, pickBedId);
+      if (ok) {
+        toast.success(t(locale, "Proposta inviata al candidato", "Request sent to the applicant"));
+        setPickBedOverride(null);
+      } else toast.error(t(locale, "Proposta non possibile", "Request not possible"));
       return;
     }
     const ok = assignBedToApplication(application!.id, pickBedId);
@@ -452,6 +550,12 @@ export function ApplicationDetailDrawer({
     const ok = confirmDemoContract(application!.id);
     if (ok) toast.success(t(locale, "Contratto confermato", "Contract confirmed"));
     else toast.error(t(locale, "Il contratto non è ancora pronto", "Contract is not ready yet"));
+  }
+
+  function handleOfferReminder() {
+    const ok = sendOfferReminder(application!.id);
+    if (ok) toast.success(t(locale, "Promemoria inviato", "Reminder sent"));
+    else toast.error(t(locale, "L'offerta non è in attesa", "The offer is not awaiting a reply"));
   }
 
   function handleReminder() {
@@ -485,6 +589,9 @@ export function ApplicationDetailDrawer({
         break;
       case "reminder":
         handleReminder();
+        break;
+      case "offer_reminder":
+        handleOfferReminder();
         break;
     }
   }
@@ -675,7 +782,10 @@ export function ApplicationDetailDrawer({
               <select
                 className={selectClass}
                 value={application.status}
-                onChange={(e) => handleStatusChange(e.target.value as ApplicationStatus)}
+                onChange={(e) =>
+                  e.target.value !== application.status &&
+                  setStatusDialog({ kind: "change", to: e.target.value as ApplicationStatus })
+                }
               >
                 {ALL_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -683,6 +793,25 @@ export function ApplicationDetailDrawer({
                   </option>
                 ))}
               </select>
+              <span className="block text-[10px] text-[var(--muted)]">
+                {t(
+                  locale,
+                  "Cambio manuale: viene registrato a tuo nome.",
+                  "Manual change: recorded under your name.",
+                )}
+              </span>
+              {canRevert && lastEvent?.fromStatus ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => setStatusDialog({ kind: "revert" })}
+                >
+                  {t(locale, "Annulla: torna a ", "Revert to ")}
+                  {applicationStatusLabel(lastEvent.fromStatus, locale)}
+                </Button>
+              ) : null}
             </label>
 
             <div className="space-y-1.5">
@@ -712,10 +841,30 @@ export function ApplicationDetailDrawer({
                 variant="secondary"
                 size="sm"
                 className="w-full"
+                disabled={
+                  bedLocked && (Boolean(pendingBedChange) || pickBedId === application.assignedBedId)
+                }
                 onClick={handleAssignBed}
               >
-                {t(locale, "Assegna letto", "Assign bed")}
+                {bedLocked
+                  ? t(locale, "Proponi un altro letto", "Propose another bed")
+                  : t(locale, "Assegna letto", "Assign bed")}
               </Button>
+              {bedLocked ? (
+                <p className="text-[11px] text-[var(--muted)]">
+                  {pendingBedChange
+                    ? t(
+                        locale,
+                        `In attesa di risposta del candidato: ${bedLabel(state, pendingBedChange.toBedId)}`,
+                        `Waiting for the applicant's reply: ${bedLabel(state, pendingBedChange.toBedId)}`,
+                      )
+                    : t(
+                        locale,
+                        "Offerta inviata: il letto cambia solo se il candidato accetta.",
+                        "Offer sent: the bed changes only if the applicant agrees.",
+                      )}
+                </p>
+              ) : null}
             </div>
 
             {suggestedBeds.length > 0 ? (
@@ -724,50 +873,54 @@ export function ApplicationDetailDrawer({
                   <Lightbulb className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {t(locale, "Suggerimenti", "Suggestions")}
                 </div>
-                <ul className="space-y-1">
-                  {suggestedBeds.map((bed) => {
-                    const ctx = getBedContext(state, bed.id);
-                    const selected = pickBedId === bed.id;
-                    const apt = ctx?.apartment?.code ?? "—";
-                    const floor =
-                      ctx?.apartment != null
-                        ? t(locale, `Piano ${ctx.apartment.floor}`, `Floor ${ctx.apartment.floor}`)
-                        : null;
-                    const type = ctx?.room
-                      ? roomTypeLabel(locale, ctx.room.type)
-                      : null;
-                    const availability = ctx?.bed
-                      ? t(
-                          locale,
-                          ctx.bed.status === "available" ? "Disponibile" : "Riservabile",
-                          ctx.bed.status === "available" ? "Available" : "Assignable",
-                        )
-                      : null;
+                <ul className="grid grid-cols-2 gap-2">
+                  {suggestedApartments.map((apartment) => {
+                    const apartmentRooms = state.rooms.filter((r) => r.apartmentId === apartment.id);
+                    const roomBeds = state.beds.filter((x) =>
+                      apartmentRooms.some((r) => r.id === x.roomId),
+                    );
+                    const selectedHere = roomBeds.some((x) => x.id === pickBedId);
+                    const firstPickable = roomBeds.find((x) => availableBedIds.has(x.id));
                     return (
-                      <li key={bed.id}>
-                        <button
-                          type="button"
-                          onClick={() => setPickBedId(bed.id)}
-                          aria-pressed={selected}
+                      <li key={apartment.id}>
+                        <div
+                          onClick={() => firstPickable && !selectedHere && setPickBedId(firstPickable.id)}
                           className={cn(
-                            "flex w-full items-start justify-between gap-2 rounded-md border px-2.5 py-2 text-left transition-colors",
-                            selected
+                            "flex h-full w-full items-start justify-between gap-2 rounded-md border p-3 text-left transition-colors",
+                            selectedHere
                               ? "border-[var(--accent)] bg-[var(--accent-soft)]/60"
-                              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]/40",
+                              : "cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]/40",
                           )}
                         >
                           <div className="min-w-0">
                             <div className="truncate text-xs font-medium text-[var(--foreground)]">
-                              {apt} · {bed.code}
+                              {apartment.code}
                             </div>
-                            <div className="mt-0.5 truncate text-[10px] text-[var(--muted)]">
-                              {[floor, type, availability].filter(Boolean).join(" · ")}
+                            <div className="mt-1 text-[10px] leading-snug text-[var(--muted)]">
+                              {[
+                                t(locale, `Piano ${apartment.floor}`, `Floor ${apartment.floor}`),
+                                [...new Set(apartmentRooms.map((r) => roomTypeLabel(locale, r.type)))].join(
+                                  ", ",
+                                ),
+                              ].join(" · ")}
+                            </div>
+                            <div
+                              className="mt-2"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <BedDots
+                                apartment={apartment}
+                                beds={roomBeds}
+                                highlightBedId={selectedHere ? pickBedId : undefined}
+                                selectableBedIds={availableBedIds}
+                                onSelect={setPickBedId}
+                              />
                             </div>
                           </div>
-                          {selected ? (
+                          {selectedHere ? (
                             <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                           ) : null}
-                        </button>
+                        </div>
                       </li>
                     );
                   })}
@@ -785,7 +938,7 @@ export function ApplicationDetailDrawer({
                 >
                   {t(locale, workflow.primary.labelIt, workflow.primary.labelEn)}
                 </Button>
-              ) : (
+              ) : workflow.hint ? null : (
                 <p className="text-[11px] text-[var(--muted)]">
                   {t(
                     locale,
@@ -794,6 +947,11 @@ export function ApplicationDetailDrawer({
                   )}
                 </p>
               )}
+              {workflow.hint ? (
+                <p className="rounded-md bg-[var(--surface-muted)] px-2.5 py-2 text-[11px] text-[var(--muted)]">
+                  {t(locale, workflow.hint.it, workflow.hint.en)}
+                </p>
+              ) : null}
               <div className="flex items-center gap-1.5">
                 {workflow.secondary.map((action) => (
                   <Button
@@ -817,6 +975,50 @@ export function ApplicationDetailDrawer({
           </div>
         </aside>
       </div>
+      <ConfirmDialog
+        open={statusDialog !== null}
+        title={
+          statusDialog?.kind === "revert"
+            ? t(locale, "Annullare l'ultimo cambio manuale?", "Revert the last manual change?")
+            : t(locale, "Cambiare lo stato manualmente?", "Change the stage manually?")
+        }
+        confirmLabel={t(locale, "Conferma", "Confirm")}
+        cancelLabel={t(locale, "Annulla", "Cancel")}
+        onConfirm={confirmStatusDialog}
+        onCancel={() => setStatusDialog(null)}
+      >
+        <p className="font-medium text-[var(--foreground)]">
+          {applicationStatusLabel(application.status, locale)} →{" "}
+          {statusDialog?.kind === "change"
+            ? applicationStatusLabel(statusDialog.to, locale)
+            : lastEvent?.fromStatus
+              ? applicationStatusLabel(lastEvent.fromStatus, locale)
+              : ""}
+        </p>
+        <p>
+          {t(
+            locale,
+            "Cambia solo lo stato della candidatura: non vengono inviati messaggi, non cambiano pagamenti, documenti o letti.",
+            "This only moves the application stage: no messages are sent and payments, documents and beds do not change.",
+          )}
+        </p>
+        <p>
+          {t(
+            locale,
+            `L'azione sarà registrata nelle attività recenti a nome di ${activeStaff}.`,
+            `The action will be recorded in recent activity under ${activeStaff}'s name.`,
+          )}
+        </p>
+        {statusDialog?.kind === "revert" ? (
+          <p>
+            {t(
+              locale,
+              "Le attività già avanzate automaticamente restano come sono.",
+              "Tasks already advanced automatically stay as they are.",
+            )}
+          </p>
+        ) : null}
+      </ConfirmDialog>
     </Drawer>
   );
 }

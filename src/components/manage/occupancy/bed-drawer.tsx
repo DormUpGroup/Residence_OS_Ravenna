@@ -72,9 +72,6 @@ export function BedDrawer({
         [
           "new_inquiry",
           "availability_review",
-          "offer_sent",
-          "offer_accepted",
-          "documents_pending",
         ].includes(a.status),
       ),
     [state.applications],

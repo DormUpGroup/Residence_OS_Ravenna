@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
 import { includedServices, offerConditions } from "@/lib/applicant";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { applicationStatusLabel } from "@/lib/selectors";
+import { applicationStatusLabel, getBedContext } from "@/lib/selectors";
 import { formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 
@@ -18,6 +18,13 @@ export default function ApplicantOfferPage() {
   const { locale, application, offer } = useActiveApplicant();
   const acceptOffer = useResidenceStore((s) => s.acceptOffer);
   const declineOffer = useResidenceStore((s) => s.declineOffer);
+  const respondBedChange = useResidenceStore((s) => s.respondBedChange);
+  const bedChangeRequests = useResidenceStore((s) => s.bedChangeRequests);
+  const storeState = useResidenceStore();
+  const bedChange = bedChangeRequests.find(
+    (r) => r.applicationId === application?.id && r.status === "pending",
+  );
+  const proposedBed = bedChange ? getBedContext(storeState, bedChange.toBedId) : null;
   const t = getDictionary(locale);
   const dateLocale = locale === "it" ? it : enUS;
 
@@ -96,6 +103,49 @@ export default function ApplicantOfferPage() {
           roomType={offer.room.type}
           locale={locale}
         />
+
+        {bedChange && proposedBed ? (
+          <Card className="border-[var(--accent)]">
+            <CardHeader>
+              <CardTitle>{locale === "it" ? "Proposta di cambio letto" : "Bed change proposal"}</CardTitle>
+              <CardDescription>
+                {locale === "it"
+                  ? "La struttura ti propone un altro letto. Il tuo resta invariato finché non accetti."
+                  : "The residence suggests another bed. Yours stays as it is until you accept."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="font-medium">
+                {proposedBed.apartment?.code} · {proposedBed.room?.code} · {proposedBed.bed.code}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  className="min-h-11 flex-1"
+                  onClick={() => {
+                    const ok = respondBedChange(bedChange.id, true);
+                    toast[ok ? "success" : "error"](
+                      ok
+                        ? locale === "it" ? "Letto cambiato" : "Bed changed"
+                        : locale === "it" ? "Letto non più disponibile" : "Bed no longer available",
+                    );
+                  }}
+                >
+                  {locale === "it" ? "Accetta" : "Accept"}
+                </Button>
+                <Button
+                  className="min-h-11 flex-1"
+                  variant="outline"
+                  onClick={() => {
+                    respondBedChange(bedChange.id, false);
+                    toast.message(locale === "it" ? "Proposta rifiutata" : "Proposal declined");
+                  }}
+                >
+                  {locale === "it" ? "Rifiuta" : "Decline"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
 
         {canRespond ? (
           <div className="flex flex-col gap-2 sm:flex-row">

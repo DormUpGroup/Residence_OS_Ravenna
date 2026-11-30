@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
@@ -21,6 +21,8 @@ import {
 } from "@/lib/selectors";
 import type { Locale, Resident, ResidenceState } from "@/lib/types";
 import { formatEuro } from "@/lib/utils";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
+import { cn } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { DEMO_TODAY } from "@/lib/demo-clock";
 import { localizeContent } from "@/lib/i18n/content";
@@ -507,12 +509,15 @@ function ResidentsPageContent() {
   const dateLocale = locale === "it" ? it : enUS;
   const today = DEMO_TODAY;
 
+  const { isNew, seen } = useUnreadTargets("/manage/residents");
+
   const openResident = useCallback(
     (id: string) => {
+      seen(id);
       setSelectedId(id);
       router.replace(`/manage/residents?id=${id}`, { scroll: false });
     },
-    [router],
+    [router, seen],
   );
 
   const closeResident = useCallback(() => {
@@ -524,6 +529,11 @@ function ResidentsPageContent() {
   const selectedFromUrl =
     urlId && state.residents.some((r) => r.id === urlId) ? urlId : null;
   const effectiveSelectedId = selectedId ?? selectedFromUrl;
+
+  // Arriving by link (e.g. from a task) also counts as having seen the item.
+  useEffect(() => {
+    if (effectiveSelectedId) seen(effectiveSelectedId);
+  }, [effectiveSelectedId, seen]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -597,7 +607,10 @@ function ResidentsPageContent() {
                 return (
                   <tr
                     key={resident.id}
-                    className="cursor-pointer border-b border-[var(--border)] hover:bg-[var(--surface-muted)]"
+                    className={cn(
+                      "cursor-pointer border-b border-[var(--border)]",
+                      isNew(resident.id) ? NEW_ITEM_CLASS : "hover:bg-[var(--surface-muted)]",
+                    )}
                     onClick={() => openResident(resident.id)}
                   >
                     <td className="px-3 py-2.5 font-medium">

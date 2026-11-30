@@ -21,6 +21,7 @@ import { draftAccommodationReply } from "@/lib/simulated-ai";
 import type { Conversation, MessageChannel, ResidenceState } from "@/lib/types";
 import { formatEuro } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 type ChannelFilter = MessageChannel | "all";
@@ -114,6 +115,8 @@ export default function ManageInboxPage() {
       );
   }, [conversations, channelFilter, search, applicants, residents, locale]);
 
+  const { isNew, seen } = useUnreadTargets("/manage/inbox");
+
   const queryConversationId = useSyncExternalStore(
     () => () => {},
     () => new URLSearchParams(window.location.search).get("conversation"),
@@ -131,8 +134,9 @@ export default function ManageInboxPage() {
   useEffect(() => {
     if (queryConversationId && effectiveSelectedId === queryConversationId) {
       markConversationRead(queryConversationId);
+      seen(queryConversationId);
     }
-  }, [queryConversationId, effectiveSelectedId, markConversationRead]);
+  }, [queryConversationId, effectiveSelectedId, markConversationRead, seen]);
 
   const selected = useMemo(
     () => conversations.find((c) => c.id === effectiveSelectedId) ?? null,
@@ -150,12 +154,13 @@ export default function ManageInboxPage() {
 
   const selectConversation = useCallback(
     (id: string) => {
+      seen(id);
       setSelectedId(id);
       markConversationRead(id);
       setReplyBody("");
       setAiDraftActive(false);
     },
-    [markConversationRead],
+    [markConversationRead, seen],
   );
 
   const participant = useMemo(() => {
@@ -357,7 +362,9 @@ export default function ManageInboxPage() {
                           "box-border flex w-full max-w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left transition-colors",
                           active
                             ? "bg-[var(--accent-soft)]/60"
-                            : "hover:bg-[var(--surface-muted)]",
+                            : isNew(c.id)
+                              ? NEW_ITEM_CLASS
+                              : "hover:bg-[var(--surface-muted)]",
                         )}
                       >
                         <PersonAvatar

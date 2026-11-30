@@ -52,6 +52,7 @@ export type DocumentCategory =
   | "receipt"
   | "other";
 export type TaskStatus = "todo" | "doing" | "done";
+export type StaffName = "Marianna" | "Alberto";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 /** The administration event a task was created for; drives its urgency and its automatic status. */
 export type TaskTrigger =
@@ -330,6 +331,17 @@ export interface StayChangeRequest {
   reviewedBy?: string;
 }
 
+/** Staff-proposed bed change after an offer went out; the applicant must agree before it applies. */
+export interface BedChangeRequest {
+  id: string;
+  applicationId: string;
+  fromBedId: string;
+  toBedId: string;
+  status: "pending" | "accepted" | "declined";
+  createdAt: string;
+  respondedAt?: string;
+}
+
 export interface ChecklistItem {
   id: string;
   label: string;
@@ -389,6 +401,10 @@ export interface ActivityEvent {
   actor: string;
   label: string;
   detail?: string;
+  /** Set on a manual application stage change so it can be reverted. */
+  manual?: boolean;
+  fromStatus?: ApplicationStatus;
+  toStatus?: ApplicationStatus;
 }
 
 export interface IntegrationItem {
@@ -415,6 +431,9 @@ export interface ResidenceState {
   messages: Message[];
   maintenanceRequests: MaintenanceRequest[];
   stayChangeRequests: StayChangeRequest[];
+  bedChangeRequests: BedChangeRequest[];
+  /** Staff member acting in the management workspace; named on manual changes. */
+  activeStaff: StaffName;
   tasks: Task[];
   announcements: Announcement[];
   notifications: NotificationItem[];

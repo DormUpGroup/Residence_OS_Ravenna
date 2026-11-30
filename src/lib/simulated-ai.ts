@@ -187,6 +187,23 @@ export function draftSentOfferMessage(opts: {
   return `Hello ${opts.name},\n\nWe are sending an accommodation offer for ${opts.bedLabel}.\nStay: ${opts.moveIn}\u00A0→\u00A0${opts.moveOut}.\nMonthly rent: ${opts.rentLabel}.\nYou can accept it in the applicant portal.\n\nKind regards,\nVia Marconi Secretariat\nRavimm S.p.A.`;
 }
 
+export function draftOfferReminder(opts: { locale: Locale; name: string }) {
+  if (opts.locale === "it") {
+    return `Buongiorno ${opts.name},
+
+ti ricordiamo che l'offerta di alloggio è in attesa di risposta. Puoi accettarla o rifiutarla dal portale candidati.
+
+Cordiali saluti,
+Segreteria Via Marconi`;
+  }
+  return `Hello ${opts.name},
+
+a quick reminder that your accommodation offer is waiting for your reply. You can accept or decline it in the applicant portal.
+
+Kind regards,
+Via Marconi Secretariat`;
+}
+
 export function draftMissingDocumentReminder(opts: {
   locale: Locale;
   name: string;

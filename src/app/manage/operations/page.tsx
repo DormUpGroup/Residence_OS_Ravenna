@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { Kanban, LayoutList, Plus } from "lucide-react";
@@ -15,8 +17,10 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnreadTargets } from "@/hooks/use-unread-targets";
 import { DEMO_TODAY } from "@/lib/demo-clock";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { taskDestination } from "@/lib/task-links";
 import {
   PRIORITY_ORDER,
   compareTasks,
@@ -95,7 +99,8 @@ function TaskCard({
   priority,
   locale,
   dragging,
-  onSelect,
+  onOpen,
+  onDetails,
   onDragStart,
   onDragEnd,
 }: {
@@ -103,7 +108,8 @@ function TaskCard({
   priority: TaskPriority;
   locale: Locale;
   dragging: boolean;
-  onSelect: (id: string) => void;
+  onOpen: (task: Task) => void;
+  onDetails: (id: string) => void;
   onDragStart: (id: string) => void;
   onDragEnd: () => void;
 }) {
@@ -120,11 +126,8 @@ function TaskCard({
       onDragEnd={onDragEnd}
       className={cn("cursor-grab active:cursor-grabbing", dragging && "opacity-40")}
     >
-      <button
-        type="button"
-        onClick={() => onSelect(task.id)}
-        className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition-colors hover:border-[var(--accent)]"
-      >
+      <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 transition-colors hover:border-[var(--accent)]">
+        <button type="button" onClick={() => onOpen(task)} className="w-full text-left">
         <div className="text-sm font-medium">{task.title}</div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
           <span>{categoryLabel(locale, task.category)}</span>
@@ -139,7 +142,20 @@ function TaskCard({
           <StatusBadge value={priority} />
         </div>
         <div className="mt-1 text-[11px] text-[var(--muted)]">{task.assignee}</div>
-      </button>
+        </button>
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-[var(--accent)]">
+            {taskDestination(task)?.label[locale] ?? ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => onDetails(task.id)}
+            className="rounded px-1 text-[var(--muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline"
+          >
+            {t(locale, "Dettagli", "Details")}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -296,6 +312,14 @@ function TaskDetailDrawer({
       widthClass="w-[min(92vw,56rem)]"
     >
       <div className="space-y-4">
+        {taskDestination(task) ? (
+          <Link
+            href={taskDestination(task)!.href}
+            className="inline-flex h-9 items-center rounded-md bg-[var(--accent)] px-3 text-sm font-medium !text-white hover:opacity-90"
+          >
+            {taskDestination(task)!.label[locale]}
+          </Link>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <Field label={t(locale, "Stato", "Status")}>
             <select
@@ -414,12 +438,13 @@ function TaskDetailDrawer({
   );
 }
 
-function MaintenancePanel({ locale }: { locale: Locale }) {
+function MaintenancePanel({ locale, highlightId }: { locale: Locale; highlightId?: string | null }) {
   const maintenanceRequests = useResidenceStore((s) => s.maintenanceRequests);
   const residents = useResidenceStore((s) => s.residents);
   const updateMaintenance = useResidenceStore((s) => s.updateMaintenance);
   const dateLocale = locale === "it" ? it : enUS;
 
+  const { isNew, seen } = useUnreadTargets("/manage/operations");
   const open = useMemo(
     () =>
       [...maintenanceRequests]
@@ -445,6 +470,9 @@ function MaintenancePanel({ locale }: { locale: Locale }) {
               req={req}
               locale={locale}
               dateLocale={dateLocale}
+              highlighted={req.id === highlightId}
+              isNew={isNew(req.id)}
+              onSeen={() => seen(req.id)}
               residentName={
                 req.residentId
                   ? residents.find((r) => r.id === req.residentId)?.firstName
@@ -466,12 +494,18 @@ function MaintenanceRow({
   req,
   locale,
   dateLocale,
+  highlighted,
+  isNew,
+  onSeen,
   residentName,
   onUpdate,
 }: {
+  isNew?: boolean;
+  onSeen?: () => void;
   req: MaintenanceRequest;
   locale: Locale;
   dateLocale: typeof it;
+  highlighted?: boolean;
   residentName?: string;
   onUpdate: (
     patch: Partial<
@@ -495,8 +529,21 @@ function MaintenanceRow({
     "closed",
   ];
 
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (highlighted) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [highlighted]);
+
   return (
-    <div className="rounded-lg border border-[var(--border)] p-3">
+    <div
+      ref={ref}
+      onClick={onSeen}
+      className={cn(
+        "rounded-lg border p-3",
+        highlighted ? "border-[var(--accent)]" : "border-[var(--border)]",
+        isNew ? "bg-amber-50" : highlighted && "bg-[var(--accent-soft)]/40",
+      )}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="text-sm font-medium">{req.title}</div>
@@ -551,10 +598,22 @@ function MaintenanceRow({
 }
 
 export default function ManageOperationsPage() {
+  return (
+    <Suspense fallback={null}>
+      <OperationsView />
+    </Suspense>
+  );
+}
+
+function OperationsView() {
   const locale = useResidenceStore((s) => s.locale);
   const tasks = useResidenceStore((s) => s.tasks);
+  const router = useRouter();
+  const params = useSearchParams();
 
-  const [section, setSection] = useState<"tasks" | "maintenance">("tasks");
+  const [section, setSection] = useState<"tasks" | "maintenance">(
+    params.get("section") === "maintenance" ? "maintenance" : "tasks",
+  );
   const [view, setView] = useState<"board" | "list">("board");
   const [categoryFilter, setCategoryFilter] = useState<TaskCategory | "all">("all");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "all">("all");
@@ -572,6 +631,13 @@ export default function ManageOperationsPage() {
       .filter((entry) => (priorityFilter === "all" ? true : entry.priority === priorityFilter))
       .sort((a, b) => compareTasks(a.task, b.task, DEMO_TODAY));
   }, [tasks, categoryFilter, priorityFilter]);
+
+  // A task opens the place where its work is done; tasks with no record open the status drawer.
+  function openTask(task: Task) {
+    const destination = taskDestination(task);
+    if (destination) router.push(destination.href);
+    else setSelectedTaskId(task.id);
+  }
 
   function dropOn(status: TaskStatus, taskId: string | null) {
     setDragOver(null);
@@ -700,7 +766,8 @@ export default function ManageOperationsPage() {
                             priority={effective}
                             locale={locale}
                             dragging={draggingId === tsk.id}
-                            onSelect={setSelectedTaskId}
+                            onOpen={openTask}
+                            onDetails={setSelectedTaskId}
                             onDragStart={setDraggingId}
                             onDragEnd={() => {
                               setDraggingId(null);
@@ -717,12 +784,11 @@ export default function ManageOperationsPage() {
               <Card>
                 <CardContent className="divide-y divide-[var(--border)] p-0">
                   {filteredTasks.map(({ task: tsk, priority: effective }) => (
-                    <button
+                    <div
                       key={tsk.id}
-                      type="button"
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--surface-muted)]/40"
-                      onClick={() => setSelectedTaskId(tsk.id)}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--surface-muted)]/40"
                     >
+                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openTask(tsk)}>
                       <div>
                         <div className="text-sm font-medium">{tsk.title}</div>
                         <div className="text-xs text-[var(--muted)]">
@@ -730,18 +796,22 @@ export default function ManageOperationsPage() {
                           {tsk.dueDate ? ` · ${tsk.dueDate}` : ""}
                         </div>
                       </div>
+                      </button>
                       <div className="flex shrink-0 items-center gap-2">
                         <StatusBadge value={effective} />
                         <Badge variant="outline">{taskStatusLabel(locale, tsk.status)}</Badge>
+                        <Button size="sm" variant="ghost" onClick={() => setSelectedTaskId(tsk.id)}>
+                          {t(locale, "Dettagli", "Details")}
+                        </Button>
                       </div>
-                    </button>
+                    </div>
                   ))}
                 </CardContent>
               </Card>
             )}
           </>
         ) : (
-          <MaintenancePanel locale={locale} />
+          <MaintenancePanel locale={locale} highlightId={params.get("request")} />
         )}
 
         <aside className="flex items-center gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">

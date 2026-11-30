@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { CheckCircle2 } from "lucide-react";
@@ -13,6 +14,7 @@ import { paymentMethodLabel } from "@/lib/property-labels";
 import { selectOverviewMetrics } from "@/lib/selectors";
 import type { Locale, Payment, PaymentStatus, PaymentType, ResidenceState } from "@/lib/types";
 import { cn, formatEuro } from "@/lib/utils";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { demoDateIso } from "@/lib/demo-clock";
 import { statusLabel } from "@/lib/i18n/enum-labels";
@@ -47,15 +49,34 @@ function typeLabel(locale: Locale, type: PaymentType) {
 }
 
 export default function ManagePaymentsPage() {
+  return (
+    <Suspense fallback={null}>
+      <PaymentsView />
+    </Suspense>
+  );
+}
+
+function PaymentsView() {
   const locale = useResidenceStore((s) => s.locale);
   const state = useResidenceStore();
   const verifyPayment = useResidenceStore((s) => s.verifyPayment);
 
+  const focusPaymentId = useSearchParams().get("payment");
+  const { isNew, seen } = useUnreadTargets("/manage/payments");
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | "all">("all");
   const [typeFilter, setTypeFilter] = useState<PaymentType | "all">("all");
 
   const dateLocale = locale === "it" ? it : enUS;
   const metrics = selectOverviewMetrics(state);
+
+  // Arriving from a task: bring the payment row into view.
+  useEffect(() => {
+    if (focusPaymentId) {
+      document
+        .getElementById(`payment-${focusPaymentId}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [focusPaymentId]);
 
   const depositsPending = useMemo(
     () =>
@@ -235,7 +256,17 @@ export default function ManagePaymentsPage() {
                   return (
                     <tr
                       key={payment.id}
-                      className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--surface-muted)]/50"
+                      id={`payment-${payment.id}`}
+                      onClick={() => seen(payment.id)}
+                      className={cn(
+                        "border-b border-[var(--border)] last:border-0",
+                        isNew(payment.id)
+                          ? NEW_ITEM_CLASS
+                          : cn(
+                              "hover:bg-[var(--surface-muted)]/50",
+                              payment.id === focusPaymentId && "bg-[var(--accent-soft)]/50",
+                            ),
+                      )}
                     >
                       <td className="px-4 py-2.5">{payerLabel(state, payment)}</td>
                       <td className="px-4 py-2.5">{typeLabel(locale, payment.type)}</td>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { usePathname } from "next/navigation";
 import {
   BedDouble,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { PropertyLogo } from "@/components/media/property-photo";
 import { Button } from "@/components/ui/button";
+import { unreadByCategory } from "@/lib/nav-unread";
 import { secretariatDaysLabel } from "@/lib/property-labels";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
@@ -88,9 +90,14 @@ export function ManageSidebar() {
   const property = useResidenceStore((s) => s.property);
   const collapsed = useResidenceStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useResidenceStore((s) => s.setSidebarCollapsed);
-  const unread = useResidenceStore((s) =>
+  const unreadMessages = useResidenceStore((s) =>
     s.conversations.reduce((sum, c) => sum + c.unreadCount, 0),
   );
+  const notifications = useResidenceStore((s) => s.notifications);
+  const counts = useMemo(
+    () => ({ ...unreadByCategory(notifications), "/manage/inbox": unreadMessages }),
+    [notifications, unreadMessages],
+  ) as Record<string, number>;
 
   return (
     <aside
@@ -131,13 +138,14 @@ export function ManageSidebar() {
         {nav.map(({ href, labelIt, labelEn, icon: Icon }) => {
           const active =
             href === "/manage" ? pathname === "/manage" : pathname.startsWith(href);
+          const count = counts[href] ?? 0;
           return (
             <Link
               key={href}
               href={href}
               title={locale === "it" ? labelIt : labelEn}
               className={cn(
-                "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]",
+                "relative flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]",
                 active && "bg-[var(--accent-soft)] text-[var(--accent)]",
                 collapsed && "justify-center px-0",
               )}
@@ -146,12 +154,17 @@ export function ManageSidebar() {
               {!collapsed ? (
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <span className="truncate">{locale === "it" ? labelIt : labelEn}</span>
-                  {href === "/manage/inbox" && unread > 0 ? (
-                    <span className="rounded-md bg-[var(--accent)] px-1.5 text-[10px] font-medium text-white">
-                      {unread}
+                  {count > 0 ? (
+                    <span
+                      className="rounded-md bg-[var(--accent)] px-1.5 text-[10px] font-medium text-white"
+                      aria-label={locale === "it" ? `${count} non letti` : `${count} unread`}
+                    >
+                      {count}
                     </span>
                   ) : null}
                 </span>
+              ) : count > 0 ? (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--accent)]" />
               ) : null}
             </Link>
           );

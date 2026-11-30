@@ -17,6 +17,8 @@ export function ManageTopbar() {
   const applicants = useResidenceStore((s) => s.applicants);
   const applications = useResidenceStore((s) => s.applications);
   const markNotificationRead = useResidenceStore((s) => s.markNotificationRead);
+  const activeStaff = useResidenceStore((s) => s.activeStaff);
+  const setActiveStaff = useResidenceStore((s) => s.setActiveStaff);
   const markAllNotificationsRead = useResidenceStore((s) => s.markAllNotificationsRead);
 
   const [query, setQuery] = useState("");
@@ -38,7 +40,15 @@ export function ManageTopbar() {
         href: `/manage/residents?id=${r.id}`,
         kind: locale === "it" ? "Residente" : "Resident",
       })),
-      ...applicants.map((a) => ({
+      // A person who already lives here is listed once, as a resident.
+      ...applicants
+        .filter(
+          (a) =>
+            !residents.some(
+              (r) => r.applicantId === a.id || r.email.toLowerCase() === a.email.toLowerCase(),
+            ),
+        )
+        .map((a) => ({
         id: a.id,
         label: `${a.firstName} ${a.lastName}`,
         href: `/manage/applications`,
@@ -173,10 +183,30 @@ export function ManageTopbar() {
 
         <div className="ml-1 flex items-center gap-2 rounded-md border border-[var(--border)] px-2 py-1">
           <Avatar className="h-6 w-6">
-            <AvatarFallback>AM</AvatarFallback>
+            <AvatarFallback>{activeStaff.slice(0, 1)}</AvatarFallback>
           </Avatar>
           <div className="hidden text-left sm:block">
-            <div className="text-xs font-medium leading-none">Alberto / Marianna</div>
+            <div
+              role="group"
+              aria-label={locale === "it" ? "Operatore attivo" : "Active staff member"}
+              className="flex items-center gap-1 text-xs leading-none"
+            >
+              {(["Marianna", "Alberto"] as const).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={activeStaff === name}
+                  onClick={() => setActiveStaff(name)}
+                  className={
+                    activeStaff === name
+                      ? "rounded px-1 font-semibold text-[var(--foreground)]"
+                      : "rounded px-1 text-[var(--muted)] hover:text-[var(--foreground)]"
+                  }
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
             <div className="text-[10px] text-[var(--muted)]">Staff</div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   differenceInCalendarDays,
   format,
@@ -177,14 +178,23 @@ function DocumentReviewRow({
 }
 
 export default function ContractsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ContractsView />
+    </Suspense>
+  );
+}
+
+function ContractsView() {
   const locale = useResidenceStore((s) => s.locale);
   const state = useResidenceStore();
   const reviewDocument = useResidenceStore((s) => s.reviewDocument);
   const reviewStayChangeRequest = useResidenceStore((s) => s.reviewStayChangeRequest);
   const stayChangeRequests = useResidenceStore((s) => s.stayChangeRequests);
 
+  const contractParam = useSearchParams().get("contract");
   const [selectedContractId, setSelectedContractId] = useState<string | null>(
-    state.contracts[0]?.id ?? null,
+    state.contracts.find((c) => c.id === contractParam)?.id ?? state.contracts[0]?.id ?? null,
   );
 
   const today = DEMO_TODAY;
