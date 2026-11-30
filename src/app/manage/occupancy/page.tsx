@@ -18,7 +18,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { ApartmentDetailModal } from "@/components/manage/occupancy/apartment-detail";
-import { ApartmentMap } from "@/components/manage/occupancy/apartment-map";
+import { ApartmentMap, OccupancyLegend } from "@/components/manage/occupancy/apartment-map";
 import { BedDrawer } from "@/components/manage/occupancy/bed-drawer";
 import { OccupancyTimeline } from "@/components/manage/occupancy/occupancy-timeline";
 import { Button } from "@/components/ui/button";
@@ -991,6 +991,12 @@ function OccupancyView() {
             highlightedBedIds={onlyAvailable ? availableBedIds : null}
             focusApartmentId={focusApartmentId}
             onClearFocus={() => setFocusApartmentId(null)}
+          />
+        ) : null}
+        {viewMode === "timeline" ? (
+          <OccupancyLegend
+            locale={locale}
+            className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 pr-28 md:px-5"
           />
         ) : (
           <div className="min-h-0 flex-1 overflow-auto px-4 pb-20 md:px-5">

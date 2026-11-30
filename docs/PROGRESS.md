@@ -14,7 +14,8 @@ Last updated: 2026-11-30 (mobile layout: burger menu on phones)
 - [x] Occupancy timeline: the sticky bed label sits above booking bars (`z-[5]` vs `z-[2]`), so bars no longer slide over room names when scrolling sideways.
 - [x] Residents, Contracts and Payments tables: the name / payer column stays pinned while the table scrolls sideways. Rows use opaque colours (selected/hover tints via `color-mix`) and the pinned cell inherits them. Contracts: only the table scrolls, title and search stay in view. Payments stat cards are a 2x2 grid on phones.
 - [x] Application drawer on phones: the single-column grid let rows shrink (`min-h-0` in a fixed-height dialog), so the management panel was drawn over contact and accommodation; `min-h-0` is now `md:` only and the column is `minmax(0,1fr)`.
-- Verified at 375x812 on the production build: pinned cells stay at the left edge after scrolling 300px, no page overflow, drawer sections stacked without overlap; desktop drawer and overview unchanged. Not verified: timeline bar colours (occupied bars are grey by design at every width; colouring them like the map is an open question).
+- Verified at 375x812 on the production build: pinned cells stay at the left edge after scrolling 300px, no page overflow, drawer sections stacked without overlap; desktop drawer and overview unchanged.
+- [x] Occupancy calendar uses the map colours: free time from today on is light green (`FREE_TRACK_CLASS`), occupied bars grey, stays ending within 14 days sky (`DEPARTING_BAR_CLASS`, same window as the map), reserved orange, out of service red. The map legend is now `OccupancyLegend` and also sits under the calendar. Verified at 1280x800 and 375x812; no stay in the seed ends within 14 days of the demo date, so the sky bar was not seen on screen.
 - Build note: this worktree has no own `node_modules`; Turbopack refuses modules outside the project root, so the check build used a temporary `turbopack.root` (not committed).
 
 

@@ -143,30 +143,37 @@ export function ApartmentMap({
         );
       })}
 
-      <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3">
-        {(
-          [
-            "occupied",
-            "available",
-            "reserved",
-            "departing",
-            "maintenance",
-          ] as BedDayStatus[]
-        ).map((status) => (
+      <OccupancyLegend locale={locale} className="border-t border-[var(--border)] pt-3" />
+    </div>
+  );
+}
+
+/** Status colours shared by the map and the calendar. */
+export function OccupancyLegend({ locale, className }: { locale: Locale; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap gap-x-4 gap-y-2", className)}>
+      {(
+        [
+          "occupied",
+          "available",
+          "reserved",
+          "departing",
+          "maintenance",
+        ] as BedDayStatus[]
+      ).map((status) => (
+        <span
+          key={status}
+          className="inline-flex h-4 items-center gap-1.5 text-[11px] leading-none text-[var(--muted)]"
+        >
           <span
-            key={status}
-            className="inline-flex h-4 items-center gap-1.5 text-[11px] leading-none text-[var(--muted)]"
-          >
-            <span
-              className={cn(
-                "block h-2 w-2 shrink-0 rounded-full",
-                BED_STATUS_DOT[status],
-              )}
-            />
-            {bedDayStatusLabel(locale, status)}
-          </span>
-        ))}
-      </div>
+            className={cn(
+              "block h-2 w-2 shrink-0 rounded-full",
+              BED_STATUS_DOT[status],
+            )}
+          />
+          {bedDayStatusLabel(locale, status)}
+        </span>
+      ))}
     </div>
   );
 }

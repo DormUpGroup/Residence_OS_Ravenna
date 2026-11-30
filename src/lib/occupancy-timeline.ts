@@ -530,7 +530,7 @@ export function bookingSegmentsForApartment(
 
 export const BOOKING_BAR_CLASS: Record<TimelineBookingKind, string> = {
   occupied:
-    "bg-stone-100 text-stone-600 border border-stone-300",
+    "bg-stone-200 text-stone-700 border border-stone-300",
   reserved:
     "bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30",
   pending:
@@ -538,6 +538,12 @@ export const BOOKING_BAR_CLASS: Record<TimelineBookingKind, string> = {
   maintenance:
     "bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/25 bg-[repeating-linear-gradient(-45deg,transparent,transparent_3px,rgba(185,28,28,0.06)_3px,rgba(185,28,28,0.06)_6px)]",
 };
+
+/** Occupied stay ending within 14 days: sky, like "departing" on the map. */
+export const DEPARTING_BAR_CLASS = "bg-sky-100 text-sky-800 border border-sky-400";
+
+/** Free time from today on: light green, like "available" on the map. */
+export const FREE_TRACK_CLASS = "bg-[var(--accent-soft)]/70";
 
 export function labelDensity(
   widthPx: number,

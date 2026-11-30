@@ -13,6 +13,8 @@ import { enUS, it } from "date-fns/locale";
 import { ChevronDown } from "lucide-react";
 import {
   BOOKING_BAR_CLASS,
+  DEPARTING_BAR_CLASS,
+  FREE_TRACK_CLASS,
   bookingSegmentsForApartment,
   bookingSegmentsForBed,
   buildTimelineGeometry,
@@ -421,6 +423,13 @@ function BedTimelineRow({
     () => bookingSegmentsForBed(state, bed, geometry, locale),
     [state, bed, geometry, locale],
   );
+  // Green from today on (bars cover the booked part); beds out of service stay plain.
+  const freeFromPx =
+    bed.status === "maintenance" || demoToday >= geometry.visibleEndExclusive
+      ? null
+      : demoToday < geometry.visibleStart
+        ? 0
+        : (todayLeft ?? null);
 
   return (
     <div
@@ -449,6 +458,13 @@ function BedTimelineRow({
           if (e.target === e.currentTarget) onOpenBed(bed.id);
         }}
       >
+        {freeFromPx !== null ? (
+          <div
+            aria-hidden
+            className={cn("pointer-events-none absolute inset-y-0 right-0", FREE_TRACK_CLASS)}
+            style={{ left: freeFromPx }}
+          />
+        ) : null}
         <ColumnGrid geometry={geometry} />
         {todayLeft !== null ? (
           <div
@@ -571,7 +587,7 @@ function BookingBlock({
       aria-label={`${segment.label}, ${segment.statusLabel}, ${rangeText}${segment.apartmentCode ? `, ${segment.apartmentCode} ${segment.bedCode}` : ""}`}
       className={cn(
         "absolute top-[5px] z-[2] flex h-[24px] items-center overflow-hidden rounded-[4px] px-1.5 text-left text-[10px] font-medium outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
-        BOOKING_BAR_CLASS[segment.kind],
+        isDepartingSoon ? DEPARTING_BAR_CLASS : BOOKING_BAR_CLASS[segment.kind],
         density === "dot" && "justify-center px-0",
       )}
       style={{
