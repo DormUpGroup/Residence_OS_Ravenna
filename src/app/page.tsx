@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Building2, UserRound, Users } from "lucide-react";
+import { ArrowLeft, Building2, Network, UserRound, Users } from "lucide-react";
 import { PropertyPhoto } from "@/components/media/property-photo";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPropertyMedia } from "@/lib/property-media";
@@ -182,6 +182,15 @@ export default function DemoEntryPage() {
               </Link>
             </div>
           ))}
+          <div className={cn("md:col-span-3", item)} style={delay(450)}>
+            <Link
+              href="/process-map"
+              className={cn(FRAME, "flex items-center justify-center gap-3 px-5 py-3 text-sm font-medium")}
+            >
+              <Network className="h-4 w-4" />
+              {locale === "it" ? "Mappa dei processi" : "Process map"}
+            </Link>
+          </div>
         </div>
         <dl className="mt-8 grid w-full grid-cols-3 gap-y-5 text-center md:mt-12 md:grid-cols-5">
           <div

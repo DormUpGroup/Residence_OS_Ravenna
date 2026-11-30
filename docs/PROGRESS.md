@@ -192,3 +192,5 @@ Last updated: 2026-11-26 (demo blockers: resident selector, switcher overlay, de
 - After the offer is sent the bed changes only through a request the applicant accepts or declines (`bedChangeRequests`); applicants upload documents only after accepting the offer; stage actions follow the applicant's step (offer reminder vs document reminder).
 - Left-menu counters count unread manager notifications per category; inside the category the item is highlighted light yellow until clicked (`src/lib/nav-unread.ts`, `src/hooks/use-unread-targets.ts`). Notification links carry the record id.
 - Overview: briefing card expands to the metric tiles; bed suggestions show one card per apartment with a selectable dot per bed.
+
+- Process map (`/process-map`, data in `src/lib/process-map.ts`): brought in from the business-process-map branch, system texts updated for the current rules (offer and bed-change rules, document upload, payment verification and reminders, tasks, manual overrides, unread markers); a "Process map" button sits on the channel-selection screen.
