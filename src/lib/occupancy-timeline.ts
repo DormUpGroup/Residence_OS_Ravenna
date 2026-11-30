@@ -530,7 +530,7 @@ export function bookingSegmentsForApartment(
 
 export const BOOKING_BAR_CLASS: Record<TimelineBookingKind, string> = {
   occupied:
-    "bg-[#E2EDE4] text-[#315C39] border border-[#BED4C3]",
+    "bg-stone-100 text-stone-600 border border-stone-300",
   reserved:
     "bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning)]/30",
   pending:

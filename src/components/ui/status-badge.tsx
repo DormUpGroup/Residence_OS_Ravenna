@@ -6,8 +6,8 @@ import { useResidenceStore } from "@/store/use-residence-store";
 type Tone = "default" | "secondary" | "outline" | "warning" | "danger" | "info";
 
 const toneMap: Record<string, Tone> = {
-  occupied: "default",
-  available: "secondary",
+  occupied: "secondary",
+  available: "default",
   reserved: "warning",
   pending: "warning",
   paid: "default",

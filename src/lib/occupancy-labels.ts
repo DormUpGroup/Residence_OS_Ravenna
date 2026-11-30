@@ -7,8 +7,9 @@ import type { Locale } from "@/lib/types";
  * (custom --status-* theme tokens were not emitted by the CSS pipeline).
  */
 export const BED_STATUS_DOT: Record<BedDayStatus, string> = {
-  available: "bg-stone-300",
-  occupied: "bg-accent",
+  // Green = free, grey = taken, red = out of service (same logic as the overview).
+  available: "bg-accent",
+  occupied: "bg-stone-300",
   reserved: "bg-warning",
   pending: "bg-warning ring-1 ring-warning/50",
   maintenance: "bg-danger",
@@ -16,8 +17,8 @@ export const BED_STATUS_DOT: Record<BedDayStatus, string> = {
 };
 
 export const BED_STATUS_PILL: Record<BedDayStatus, string> = {
-  available: "bg-stone-100 text-stone-500 border-transparent",
-  occupied: "bg-accent-soft text-accent border-transparent",
+  available: "bg-accent-soft text-accent border-transparent",
+  occupied: "bg-stone-100 text-stone-500 border-transparent",
   reserved: "bg-warning-soft text-warning border-transparent",
   pending: "bg-warning-soft text-warning border-transparent",
   maintenance: "bg-danger-soft text-danger border-transparent",

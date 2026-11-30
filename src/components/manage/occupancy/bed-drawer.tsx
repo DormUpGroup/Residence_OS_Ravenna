@@ -153,6 +153,7 @@ export function BedDrawer({
       )}
       widthClass="w-[min(92vw,72rem)]"
     >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
       <div className="space-y-4">
         {ctx.room ? (
           <RoomTypeGallery key={ctx.room.type} roomType={ctx.room.type} locale={locale} />
@@ -175,13 +176,15 @@ export function BedDrawer({
         </div>
 
         {ctx.apartment ? (
-          <p className="text-xs text-[var(--muted)]">
+          <p className="text-sm text-[var(--muted)]">
             {ctx.apartment.label} · {t(locale, "Piano", "Floor")} {ctx.apartment.floor}
           </p>
         ) : null}
+      </div>
 
-        <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+      <div className="space-y-3">
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">
             {t(locale, "Residente attuale", "Current resident")}
           </h3>
           {resident ? (
@@ -235,8 +238,8 @@ export function BedDrawer({
           )}
         </section>
 
-        <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">
             {t(locale, "Prenotazioni", "Reservations")}
           </h3>
           {sortedReservations.length === 0 ? (
@@ -297,8 +300,8 @@ export function BedDrawer({
         </section>
 
         {maintenance.length > 0 ? (
-          <section>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+          <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h3 className="text-sm font-semibold text-[var(--foreground)]">
               {t(locale, "Manutenzioni collegate", "Linked maintenance")}
             </h3>
             <ul className="mt-2 space-y-1 text-xs">
@@ -318,8 +321,8 @@ export function BedDrawer({
         ) : null}
 
         {ctx.bed.status === "available" || activeReservations.length === 0 ? (
-          <section className="border-t border-[var(--border)] pt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+          <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h3 className="text-sm font-semibold text-[var(--foreground)]">
               {t(locale, "Assegna candidato", "Assign applicant")}
             </h3>
             <div className="mt-2 flex gap-2">
@@ -369,8 +372,8 @@ export function BedDrawer({
           </section>
         ) : null}
 
-        <section className="border-t border-[var(--border)] pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">
             {t(locale, "Nuova prenotazione", "New reservation")}
           </h3>
           <form onSubmit={handleCreate} className="mt-2 space-y-3">
@@ -414,8 +417,8 @@ export function BedDrawer({
           </form>
         </section>
 
-        <section className="border-t border-[var(--border)] pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">
             {t(locale, "Manutenzione posto", "Bed maintenance")}
           </h3>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -457,6 +460,7 @@ export function BedDrawer({
             )}
           </div>
         </section>
+      </div>
       </div>
     </Drawer>
   );

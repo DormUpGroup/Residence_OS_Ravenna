@@ -8,7 +8,7 @@ import {
   parseISO,
 } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { Download, ExternalLink, FileText } from "lucide-react";
+import { Download, ExternalLink, FileText, Search } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -202,6 +202,8 @@ function ContractsView() {
   const today = DEMO_TODAY;
   const dateLocale = locale === "it" ? it : enUS;
 
+  const [search, setSearch] = useState("");
+
   const contractsSorted = useMemo(
     () =>
       [...state.contracts].sort((a, b) =>
@@ -244,6 +246,27 @@ function ContractsView() {
       ),
     [state.applications],
   );
+
+  // Search by resident (or applicant, for contracts not yet in use) name and by room / bed code.
+  const visibleContracts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return contractsSorted;
+    return contractsSorted.filter((c) => {
+      const ctx = getBedContext(state, c.bedId);
+      const applicant = state.applicants.find((a) => a.id === c.applicantId);
+      const text = [
+        residentName(state, c.residentId),
+        applicant ? `${applicant.firstName} ${applicant.lastName}` : "",
+        ctx?.apartment?.code,
+        ctx?.room?.code,
+        ctx?.bed.code,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return text.includes(q);
+    });
+  }, [contractsSorted, search, state]);
 
   const selectedContract = useMemo(
     () => state.contracts.find((c) => c.id === selectedContractId) ?? null,
@@ -347,8 +370,19 @@ function ContractsView() {
 
         <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
-            <div className="border-b border-[var(--border)] px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
               <h2 className="text-sm font-semibold">{t(locale, "Contratti", "Contracts")}</h2>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--muted)]" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t(locale, "Cerca nome o camera…", "Search name or room…")}
+                  aria-label={t(locale, "Cerca contratti", "Search contracts")}
+                  className="h-9 w-56 rounded-md border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                />
+              </div>
             </div>
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[11px] uppercase tracking-wide text-[var(--muted)]">
@@ -361,7 +395,7 @@ function ContractsView() {
                 </tr>
               </thead>
               <tbody>
-                {contractsSorted.map((c) => (
+                {visibleContracts.map((c) => (
                   <tr
                     key={c.id}
                     className={`cursor-pointer border-b border-[var(--border)] hover:bg-[var(--surface-muted)] ${
@@ -391,6 +425,11 @@ function ContractsView() {
                 ))}
               </tbody>
             </table>
+            {visibleContracts.length === 0 ? (
+              <p className="p-4 text-sm text-[var(--muted)]">
+                {t(locale, "Nessun contratto trovato.", "No contracts found.")}
+              </p>
+            ) : null}
           </div>
 
           <aside className="rounded-lg border border-[var(--border)]">
