@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
@@ -146,6 +146,22 @@ function PaymentsView() {
   }, [state, statusFilter, typeFilter, search, dateLocale]);
 
   const pendingPayment = pending ? state.payments.find((p) => p.id === pending.id) : undefined;
+
+  // History by month of the due date (newest first), each with what was expected and received.
+  const months = useMemo(() => {
+    const groups = new Map<string, Payment[]>();
+    for (const p of filtered) {
+      const key = p.dueDate.slice(0, 7);
+      groups.set(key, [...(groups.get(key) ?? []), p]);
+    }
+    return [...groups.entries()].map(([key, items]) => ({
+      key,
+      label: format(parseISO(`${key}-01`), "LLLL yyyy", { locale: dateLocale }),
+      items,
+      expected: items.filter((p) => p.status !== "cancelled").reduce((sum, p) => sum + p.amount, 0),
+      received: items.filter((p) => p.status === "paid").reduce((sum, p) => sum + p.amount, 0),
+    }));
+  }, [filtered, dateLocale]);
 
   const handleRemind = (id: string) => {
     if (sendPaymentReminder(id)) {
@@ -328,7 +344,21 @@ function PaymentsView() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((payment) => {
+                {months.map((month) => (
+                  <Fragment key={month.key}>
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60">
+                      <td colSpan={7} className="px-4 py-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="text-sm font-semibold capitalize">{month.label}</span>
+                          <span className="text-xs text-[var(--muted)]">
+                            {month.items.length} {t(locale, "pagamenti", "payments")} ·{" "}
+                            {t(locale, "Atteso", "Expected")} {formatEuro(month.expected, locale)} ·{" "}
+                            {t(locale, "Ricevuto", "Received")} {formatEuro(month.received, locale)}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                {month.items.map((payment) => {
                   const actions = paymentStaffActions(payment);
                   return (
                     <tr
@@ -418,6 +448,8 @@ function PaymentsView() {
                     </tr>
                   );
                 })}
+                  </Fragment>
+                ))}
               </tbody>
             </table>
             {filtered.length === 0 ? (
