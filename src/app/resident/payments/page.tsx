@@ -91,11 +91,24 @@ export default function PaymentsPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">{t.common.status}</span>
-              <Badge variant={paymentBadgeVariant(nextRent.status)}>
-                {nextRent.status === "proof_submitted"
-                  ? t.resident.proofSubmitted
-                  : statusLabel(locale, nextRent.status)}
-              </Badge>
+              <div className="flex items-center gap-3">
+                <Badge variant={paymentBadgeVariant(nextRent.status)}>
+                  {nextRent.status === "proof_submitted"
+                    ? t.resident.proofSubmitted
+                    : statusLabel(locale, nextRent.status)}
+                </Badge>
+                {nextRent.status === "pending" || nextRent.status === "overdue" ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setPayMethod("choose");
+                      setPayingId(nextRent.id);
+                    }}
+                  >
+                    {locale === "it" ? "Paga" : "Pay"}
+                  </Button>
+                ) : null}
+              </div>
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--muted)]">{t.resident.outstandingBalance}</span>
