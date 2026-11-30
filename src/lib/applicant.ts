@@ -340,3 +340,52 @@ export function summarizeDocChecklist(items: ApplicationDocItem[]) {
   const missing = items.filter((i) => i.status === "missing");
   return { total: items.length, missing: missing.length, missingKeys: missing.map((i) => i.key) };
 }
+
+export type ApartmentMate = {
+  bedCode: string;
+  /** Resident stays during the applicant's period: "Marta R."; reserved: no name is shown. */
+  kind: "resident" | "reserved" | "free";
+  name?: string;
+  detail?: string;
+  until?: string;
+};
+
+/**
+ * Who shares the apartment with the offered bed during the applicant's stay. Residents are shown
+ * by first name and last initial; a bed reserved for another applicant is shown without a name.
+ */
+export function getApartmentMates(
+  state: ResidenceState,
+  offer: NonNullable<ReturnType<typeof getOfferContext>>,
+  applicantId: string,
+): ApartmentMate[] {
+  const roomIds = new Set(
+    state.rooms.filter((r) => r.apartmentId === offer.apartment.id).map((r) => r.id),
+  );
+  const overlaps = (start: string, end: string) => start <= offer.endDate && end >= offer.startDate;
+  return state.beds
+    .filter((b) => roomIds.has(b.roomId) && b.id !== offer.bed.id)
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((bed): ApartmentMate => {
+      const resident = state.residents.find(
+        (r) => r.bedId === bed.id && r.status !== "alumni" && overlaps(r.moveIn, r.moveOut),
+      );
+      if (resident) {
+        return {
+          bedCode: bed.code,
+          kind: "resident",
+          name: `${resident.firstName} ${resident.lastName.charAt(0)}.`,
+          detail: [resident.profileType, resident.nationality].filter(Boolean).join(" · "),
+          until: resident.moveOut,
+        };
+      }
+      const reserved = state.reservations.some(
+        (r) =>
+          r.bedId === bed.id &&
+          r.applicantId !== applicantId &&
+          (r.status === "confirmed" || r.status === "pending") &&
+          overlaps(r.startDate, r.endDate),
+      );
+      return { bedCode: bed.code, kind: reserved ? "reserved" : "free" };
+    });
+}

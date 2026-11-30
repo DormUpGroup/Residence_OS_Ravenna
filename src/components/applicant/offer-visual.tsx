@@ -24,7 +24,7 @@ export function OfferVisual({
           {apartmentCode} · {roomCode}
         </div>
       </div>
-      <RoomTypeGallery key={roomType} roomType={roomType} locale={locale} preload />
+      <RoomTypeGallery key={roomType} roomType={roomType} locale={locale} preload rail />
     </div>
   );
 }

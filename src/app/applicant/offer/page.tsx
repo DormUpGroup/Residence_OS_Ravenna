@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
-import { includedServices, offerConditions } from "@/lib/applicant";
+import { getApartmentMates, includedServices, offerConditions } from "@/lib/applicant";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { applicationStatusLabel, getBedContext } from "@/lib/selectors";
 import { formatEuro } from "@/lib/utils";
@@ -53,6 +53,7 @@ export default function ApplicantOfferPage() {
     );
   }
 
+  const mates = getApartmentMates(storeState, offer, application.applicantId);
   const canRespond = application.status === "offer_sent";
   const accepted =
     application.status !== "offer_sent" &&
@@ -197,6 +198,52 @@ export default function ApplicantOfferPage() {
                 {format(parseISO(offer.endDate), "d MMM yyyy", { locale: dateLocale })}
               </span>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {locale === "it" ? "Chi vive nell'appartamento" : "Who lives in the apartment"}
+            </CardTitle>
+            <CardDescription>
+              {mates.every((m) => m.kind === "free")
+                ? locale === "it"
+                  ? "Per ora saresti l'unico inquilino durante il tuo soggiorno."
+                  : "For now you would be the only tenant during your stay."
+                : locale === "it"
+                  ? "Coinquilini durante il tuo periodo di soggiorno."
+                  : "Flatmates during your stay."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm">
+              {mates.map((m) => (
+                <li key={m.bedCode} className="flex items-start justify-between gap-3">
+                  <span className="text-[var(--muted)]">{m.bedCode}</span>
+                  <span className="text-right">
+                    {m.kind === "resident" ? (
+                      <>
+                        <span className="font-medium">{m.name}</span>
+                        <span className="block text-xs text-[var(--muted)]">
+                          {m.detail ? `${m.detail} · ` : ""}
+                          {locale === "it" ? "fino a" : "until"}{" "}
+                          {format(parseISO(m.until!), "MMM yyyy", { locale: dateLocale })}
+                        </span>
+                      </>
+                    ) : m.kind === "reserved" ? (
+                      <span className="text-[var(--muted)]">
+                        {locale === "it" ? "Riservato a un altro candidato" : "Reserved for another applicant"}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--muted)]">
+                        {locale === "it" ? "Libero" : "Free"}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
 

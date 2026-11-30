@@ -117,6 +117,7 @@ export function RoomTypeGallery({
   preload = false,
   maxHeight = 240,
   compact = false,
+  rail = false,
 }: {
   roomType: RoomType;
   locale: Locale;
@@ -124,6 +125,8 @@ export function RoomTypeGallery({
   maxHeight?: number;
   /** Fixed 16:10 frame with object-cover; for dense management dialogs. */
   compact?: boolean;
+  /** One large photo with a vertical strip of thumbnails on its left; the strip never reorders. */
+  rail?: boolean;
 }) {
   const gallery = getRoomGallery(roomType);
   const [activeId, setActiveId] = useState<PropertyMediaId>(
@@ -144,7 +147,48 @@ export function RoomTypeGallery({
         data-room-type={roomType}
         data-media-id={active.id}
       >
-        {compact ? (
+        {rail ? (
+          <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-2">
+            <div className="relative">
+              <div className="absolute inset-0 flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+                {gallery.map((item) => {
+                  const selected = item.id === active.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveId(item.id)}
+                      aria-pressed={selected}
+                      aria-label={item.alt[locale]}
+                      className={cn(
+                        "relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-md border bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+                        selected
+                          ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/40"
+                          : "border-[var(--border)] opacity-80 hover:opacity-100",
+                      )}
+                    >
+                      <PropertyPhoto id={item.id} locale={locale} sizes="80px" className="object-center" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              aria-label={locale === "it" ? "Apri galleria" : "Open gallery"}
+              className="relative block aspect-[4/3] w-full overflow-hidden rounded-md bg-[var(--surface-muted)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              <PropertyPhoto
+                id={active.id}
+                locale={locale}
+                sizes="(max-width: 768px) 80vw, 640px"
+                preload={preload}
+                className="object-center"
+              />
+            </button>
+          </div>
+        ) : compact ? (
           <>
             <button
               type="button"

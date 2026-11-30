@@ -18,6 +18,7 @@ import {
 import type {
   ActivityEvent,
   Announcement,
+  Application,
   ApplicationStatus,
   DemoRole,
   DocumentRequirementKey,
@@ -332,8 +333,32 @@ function payerNotice(
     body: it ? bodyIt : bodyEn,
     createdAt: nowIso(),
     read: false,
-    href: forApplicant ? "/applicant/payments" : "/resident/payments",
+    href: forApplicant ? "/applicant/payments" : `/resident/payments?payment=${payment.id}`,
   };
+}
+
+/**
+ * Older saved states can hold an application past the offer with no bed chosen, so its Offer page
+ * would be empty. Such applications get the seed's bed (and reservation) back.
+ */
+function repairPostOfferBeds<T extends ResidenceStore>(saved: T, seed: ResidenceStore): T {
+  const needsBed = (a: Application) =>
+    !a.assignedBedId && (BED_CHANGE_STATUSES.has(a.status) || a.status === "checked_in");
+  if (!saved.applications.some(needsBed)) return saved;
+  let reservations = saved.reservations;
+  let beds = saved.beds;
+  const applications = saved.applications.map((a) => {
+    if (!needsBed(a)) return a;
+    const fromSeed = seed.applications.find((x) => x.id === a.id)?.assignedBedId;
+    if (!fromSeed) return a;
+    if (!reservations.some((r) => r.applicantId === a.applicantId && r.status !== "cancelled")) {
+      const seedReservation = seed.reservations.find((r) => r.applicantId === a.applicantId);
+      if (seedReservation) reservations = [...reservations, seedReservation];
+    }
+    beds = beds.map((b) => (b.id === fromSeed && b.status === "available" ? { ...b, status: "reserved" as const } : b));
+    return { ...a, assignedBedId: fromSeed };
+  });
+  return { ...saved, applications, reservations, beds };
 }
 
 /** Stages in which the applicant may upload documents. */
@@ -496,10 +521,11 @@ export const useResidenceStore = create<ResidenceStore>()(
                       body: body.slice(0, 120),
                       createdAt: nowIso(),
                       read: false,
+                      recipientId: conversation.participantId,
                       href:
                         conversation.participantType === "applicant"
                           ? "/applicant/messages"
-                          : "/resident/messages",
+                          : `/resident/messages?conversation=${conversationId}`,
                     },
                     ...state.notifications,
                   ]
@@ -2312,7 +2338,8 @@ export const useResidenceStore = create<ResidenceStore>()(
                     body: `${current.title}: ${nextStatus}`,
                     createdAt: nowIso(),
                     read: false,
-                    href: "/resident/requests",
+                    recipientId: current.residentId,
+                    href: `/resident/requests?request=${current.id}`,
                   },
                   ...state.notifications,
                 ]
@@ -2447,7 +2474,8 @@ export const useResidenceStore = create<ResidenceStore>()(
                     body: body.slice(0, 120),
                     createdAt: nowIso(),
                     read: false,
-                    href: "/resident/requests",
+                    recipientId: request.residentId,
+                    href: `/resident/requests?request=${request.id}`,
                   },
                   ...state.notifications,
                 ]
@@ -2809,6 +2837,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                 body: `${request.type} → ${request.proposedDate}`,
                 createdAt: nowIso(),
                 read: false,
+                recipientId: request.residentId,
                 href: "/resident/renewal",
               },
               ...state.notifications,
@@ -2843,11 +2872,12 @@ export const useResidenceStore = create<ResidenceStore>()(
           ),
         })),
 
-      createAnnouncement: (input) =>
+      createAnnouncement: (input) => {
+        const announcementId = uid("ann");
         set((state) => ({
           announcements: [
             {
-              id: uid("ann"),
+              id: announcementId,
               title: input.title,
               body: input.body,
               audience: input.audience,
@@ -2866,7 +2896,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                   body: input.body.slice(0, 120),
                   createdAt: nowIso(),
                   read: false,
-                  href: "/resident",
+                  href: `/resident/announcements?announcement=${announcementId}`,
                 },
                 ...state.notifications,
               ]
@@ -2877,7 +2907,8 @@ export const useResidenceStore = create<ResidenceStore>()(
             input.publish ? "Published announcement" : "Drafted announcement",
             input.title,
           ),
-        })),
+        }));
+      },
 
       toggleAnnouncementPublished: (id) =>
         set((state) => ({
@@ -3314,7 +3345,8 @@ export const useResidenceStore = create<ResidenceStore>()(
             secretariat: base.property.secretariat,
           },
         };
-        return { ...merged, ...localizeCollections(merged.locale, merged) };
+        const repaired = repairPostOfferBeds(merged, base);
+        return { ...repaired, ...localizeCollections(repaired.locale, repaired) };
       },
       partialize: (state) => ({
         property: state.property,

@@ -2,14 +2,15 @@
 
 import { format, parseISO } from "date-fns";
 import { enUS, it as itLocale } from "date-fns/locale";
-import { FileText, Upload } from "lucide-react";
+import { Eye, FileText, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
+import { buildContractPdf, documentFile } from "@/lib/contract-file";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import type { DocumentRequirementKey } from "@/lib/types";
+import type { DocumentRecord, DocumentRequirementKey } from "@/lib/types";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 function statusVariant(
@@ -26,6 +27,15 @@ export default function ApplicantDocumentsPage() {
   const canUpload = application?.status === "offer_accepted" || application?.status === "documents_pending";
   const uploadApplicantDocument = useResidenceStore((s) => s.uploadApplicantDocument);
   const t = getDictionary(locale);
+
+  // The applicant's own uploaded file, shown as a PDF in a new tab (generated from the record).
+  function viewDocument(doc: DocumentRecord) {
+    const owner = applicant ? `${applicant.firstName} ${applicant.lastName}` : "";
+    const bytes = buildContractPdf(documentFile(doc, owner, locale));
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 
   function upload(key: DocumentRequirementKey, label: string) {
     if (!applicant) return;
@@ -109,10 +119,20 @@ export default function ApplicantDocumentsPage() {
                 {document?.notes && status === "rejected" ? (
                   <p className="text-xs text-[var(--danger)]">{document.notes}</p>
                 ) : null}
-                {status !== "approved" && canUpload ? (
+                {document?.fileName ? (
                   <Button
                     className="min-h-11 w-full"
-                    variant={status === "required" ? "default" : "outline"}
+                    variant="outline"
+                    onClick={() => viewDocument(document)}
+                  >
+                    <Eye className="h-4 w-4" />
+                    {locale === "it" ? "Visualizza file" : "View file"}
+                  </Button>
+                ) : null}
+                {status !== "approved" && canUpload ? (
+                  <Button
+                    className="min-h-11 w-full border-2 border-[var(--accent)] bg-transparent text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                    variant="outline"
                     onClick={() => upload(requirement.key, title)}
                   >
                     <Upload className="h-4 w-4" />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { ArrowLeft } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { formatEuro } from "@/lib/utils";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
+import { cn } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { paymentTypeLabel, statusLabel } from "@/lib/i18n/enum-labels";
 
@@ -30,6 +33,9 @@ export default function PaymentsPage() {
   const dateLocale = locale === "it" ? it : enUS;
   const [note, setNote] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // "Pay" shows the bank details and, once the transfer is done, sends the receipt for checking.
+  const [payingId, setPayingId] = useState<string | null>(null);
+  const { isNew, seen } = useUnreadTargets("/resident/payments", "resident");
 
   if (!ctx?.resident) return null;
 
@@ -199,7 +205,11 @@ export default function PaymentsPage() {
           {payments.map((payment) => (
             <div
               key={payment.id}
-              className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] px-3 py-2.5"
+              onClick={() => seen(payment.id)}
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-md border border-[var(--border)] px-3 py-2.5",
+                isNew(payment.id) && NEW_ITEM_CLASS,
+              )}
             >
               <div>
                 <div className="text-sm font-medium">{paymentTypeLabel(locale, payment.type)}</div>
@@ -217,11 +227,61 @@ export default function PaymentsPage() {
                     ? t.manage.proofSubmitted
                     : statusLabel(locale, payment.status)}
                 </Badge>
+                {payment.paidAt ? (
+                  <div className="mt-1 text-[11px] text-[var(--muted)]">
+                    {locale === "it" ? "Pagato il" : "Paid on"}{" "}
+                    {format(parseISO(payment.paidAt), "d MMM yyyy", { locale: dateLocale })}
+                  </div>
+                ) : null}
+                {payment.status === "pending" || payment.status === "overdue" ? (
+                  <Button size="sm" className="mt-2" onClick={() => setPayingId(payment.id)}>
+                    {locale === "it" ? "Paga" : "Pay"}
+                  </Button>
+                ) : null}
               </div>
             </div>
           ))}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={payingId !== null}
+        title={
+          payingId
+            ? `${locale === "it" ? "Paga" : "Pay"} ${formatEuro(
+                payments.find((p) => p.id === payingId)?.amount ?? 0,
+                locale,
+              )}`
+            : ""
+        }
+        confirmLabel={locale === "it" ? "Ho pagato" : "I have paid"}
+        cancelLabel={locale === "it" ? "Annulla" : "Cancel"}
+        onConfirm={() => {
+          if (!payingId) return;
+          submitPaymentProof(payingId, "", `bonifico-${payingId}.pdf`);
+          toast.success(t.resident.proofSubmitted);
+          setPayingId(null);
+        }}
+        onCancel={() => setPayingId(null)}
+      >
+        {payingId ? (
+          <>
+            <p>
+              {locale === "it"
+                ? "Fai un bonifico con i dati qui sotto, poi conferma. L'amministrazione verificherà il pagamento."
+                : "Make a bank transfer with the details below, then confirm. The administration will verify the payment."}
+            </p>
+            <div className="space-y-1 rounded-md bg-[var(--surface-muted)] p-3 font-mono text-xs text-[var(--foreground)]">
+              <div>Beneficiario: Ravimm S.p.A.</div>
+              <div>IBAN: IT60 X054 2811 1010 0000 0123 456</div>
+              <div>BIC: BPMOIT22XXX</div>
+              <div>
+                Causale: {payments.find((p) => p.id === payingId)?.reference ?? "RENT-RES"} — Via Marconi
+              </div>
+            </div>
+          </>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

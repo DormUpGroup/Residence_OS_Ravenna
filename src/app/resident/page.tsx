@@ -139,31 +139,31 @@ export default function ResidentHomePage() {
           </section>
 
           <section className="grid gap-2 sm:grid-cols-2">
-            <Card>
-              <CardHeader>
+            <Card className="flex flex-col">
+              <CardHeader className="pb-2">
                 <CardDescription>{t.resident.latestAnnouncement}</CardDescription>
                 <CardTitle className="text-base">
                   {announcement?.title ?? t.resident.emptyAnnouncements}
                 </CardTitle>
               </CardHeader>
               {announcement ? (
-                <CardContent className="space-y-2">
-                  <p className="line-clamp-3 text-sm text-[var(--muted)]">{announcement.body}</p>
-                  <Button asChild variant="outline" size="sm">
+                <CardContent className="mt-auto flex flex-col gap-3 pt-0">
+                  <p className="line-clamp-2 text-sm text-[var(--muted)]">{announcement.body}</p>
+                  <Button asChild variant="outline" size="sm" className="self-start">
                     <Link href="/resident/announcements">{t.nav.announcements}</Link>
                   </Button>
                 </CardContent>
               ) : null}
             </Card>
 
-            <Card>
-              <CardHeader>
+            <Card className="flex flex-col">
+              <CardHeader className="pb-2">
                 <CardDescription>{t.resident.activeRequest}</CardDescription>
                 <CardTitle className="text-base">
                   {activeMaintenance?.title ?? t.resident.noActiveRequest}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-0">
                 {activeMaintenance ? (
                   <>
                     <Badge>{t.maintenanceStatus[activeMaintenance.status]}</Badge>

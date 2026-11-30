@@ -4,7 +4,7 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
 import { ArrowLeft, MapPin } from "lucide-react";
-import { RoomTypeGallery } from "@/components/media/room-type-media";
+import { OfferVisual } from "@/components/applicant/offer-visual";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,19 +28,39 @@ export default function AccommodationPage() {
       <Button asChild variant="ghost" size="sm" className="-ml-2">
         <Link href="/resident"><ArrowLeft className="h-4 w-4" />{t.common.back}</Link>
       </Button>
-      <section className="space-y-2">
-        <h1 className="text-xl font-semibold">{t.resident.myAccommodation}</h1>
+      <section className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">{t.resident.myAccommodation}</h1>
         <p className="text-sm text-[var(--muted)]">{apartment?.label} · {room?.code}</p>
-        {room ? (
-          <RoomTypeGallery
-            key={room.type}
-            roomType={room.type}
-            locale={locale}
-            preload
-            maxHeight={320}
-          />
-        ) : null}
       </section>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+        <div className="space-y-4">
+          {room && apartment ? (
+            <OfferVisual
+              apartmentCode={apartment.code}
+              roomCode={room.code}
+              roomType={room.type}
+              locale={locale}
+            />
+          ) : null}
+
+      <Card><CardHeader><CardTitle>{t.resident.checkInInfo}</CardTitle></CardHeader><CardContent className="text-sm text-[var(--muted)]">{t.resident.checkInBody}</CardContent></Card>
+      <Card>
+        <CardHeader><CardTitle>{t.resident.badgeInstructions}</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm text-[var(--muted)]">
+          <p>{t.resident.badgeBody}</p>
+          <p className="rounded-md bg-[var(--warning-soft)] px-3 py-2 text-[var(--warning)]">{t.resident.noRemoteUnlock}</p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>{t.resident.houseRules}</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm text-[var(--muted)]">
+          <p>{t.resident.houseRulesBody}</p>
+          <Button asChild variant="outline" size="sm"><Link href="/resident/documents">{t.nav.documents}</Link></Button>
+        </CardContent>
+      </Card>
+        </div>
+        <div className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle>{t.resident.apartment}</CardTitle>
@@ -68,21 +88,8 @@ export default function AccommodationPage() {
         <CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="h-4 w-4 text-[var(--accent)]" />{t.resident.address}</CardTitle></CardHeader>
         <CardContent className="text-sm">{property.address}, {property.city}<div className="mt-1 text-[var(--muted)]">{property.operator}</div></CardContent>
       </Card>
-      <Card><CardHeader><CardTitle>{t.resident.checkInInfo}</CardTitle></CardHeader><CardContent className="text-sm text-[var(--muted)]">{t.resident.checkInBody}</CardContent></Card>
-      <Card>
-        <CardHeader><CardTitle>{t.resident.badgeInstructions}</CardTitle></CardHeader>
-        <CardContent className="space-y-2 text-sm text-[var(--muted)]">
-          <p>{t.resident.badgeBody}</p>
-          <p className="rounded-md bg-[var(--warning-soft)] px-3 py-2 text-[var(--warning)]">{t.resident.noRemoteUnlock}</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>{t.resident.houseRules}</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-sm text-[var(--muted)]">
-          <p>{t.resident.houseRulesBody}</p>
-          <Button asChild variant="outline" size="sm"><Link href="/resident/documents">{t.nav.documents}</Link></Button>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

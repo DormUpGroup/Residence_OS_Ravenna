@@ -21,12 +21,26 @@ const CATEGORIES = [
   "/manage/operations",
   "/manage/announcements",
   "/manage/integrations",
+  "/resident/payments",
+  "/resident/requests",
+  "/resident/messages",
+  "/resident/documents",
+  "/resident/announcements",
+  "/resident/accommodation",
+  "/resident/profile",
 ] as const;
+
+/** Resident pages that live under a menu item of another name (renewals sit under accommodation). */
+const PATH_ALIAS: Record<string, string> = {
+  "/resident/renewal": "/resident/accommodation",
+  "/resident/guide": "/resident/accommodation",
+};
 
 export function notificationCategory(href?: string): string | null {
   if (!href) return null;
   const [withQuery, hash] = href.split("#");
-  const path = withQuery.split("?")[0];
+  const rawPath = withQuery.split("?")[0];
+  const path = PATH_ALIAS[rawPath] ?? rawPath;
   if (hash && FRAGMENT_CATEGORY[hash]) return FRAGMENT_CATEGORY[hash];
   return CATEGORIES.find((c) => path === c || path.startsWith(`${c}/`)) ?? null;
 }
@@ -42,7 +56,7 @@ export function unreadByCategory(notifications: NotificationItem[]): Record<stri
   return counts;
 }
 
-const TARGET_PARAMS = ["id", "payment", "contract", "conversation", "request"] as const;
+const TARGET_PARAMS = ["id", "payment", "contract", "conversation", "request", "announcement"] as const;
 
 /** Category plus the record a notification is about (read from the link's query string). */
 export function notificationTarget(href?: string): { category: string; id: string } | null {
@@ -69,11 +83,36 @@ export function unreadDocumentIds(notifications: NotificationItem[]): Set<string
   return ids;
 }
 
-/** Ids of records in `category` that have an unread manager notification. */
-export function unreadTargetIds(notifications: NotificationItem[], category: string): Set<string> {
+/** Does this notice belong to the given user (role, and the person it is addressed to)? */
+function addressedTo(n: NotificationItem, role: "manager" | "resident", recipientId?: string) {
+  if (n.role !== role && n.role !== "all") return false;
+  return !n.recipientId || !recipientId || n.recipientId === recipientId;
+}
+
+/** Unread notices per menu category for a resident (only those addressed to them). */
+export function unreadCountsForResident(
+  notifications: NotificationItem[],
+  residentId?: string,
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const n of notifications) {
+    if (n.read || !addressedTo(n, "resident", residentId)) continue;
+    const category = notificationCategory(n.href);
+    if (category) counts[category] = (counts[category] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Ids of records in `category` that have an unread notification for this user. */
+export function unreadTargetIds(
+  notifications: NotificationItem[],
+  category: string,
+  role: "manager" | "resident" = "manager",
+  recipientId?: string,
+): Set<string> {
   const ids = new Set<string>();
   for (const n of notifications) {
-    if (n.read || (n.role !== "manager" && n.role !== "all")) continue;
+    if (n.read || !addressedTo(n, role, recipientId)) continue;
     const target = notificationTarget(n.href);
     if (target?.category === category) ids.add(target.id);
   }

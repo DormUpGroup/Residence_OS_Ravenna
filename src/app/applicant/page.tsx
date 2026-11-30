@@ -56,7 +56,12 @@ export default function ApplicantHomePage() {
             <p className="text-sm text-[var(--muted)]">{t.applicant.description}</p>
           </div>
           {next ? (
-            <Button asChild className="w-full" size="lg">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="w-full border-2 !border-[var(--accent)] bg-transparent !text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+            >
               <Link href={next.href}>
                 {locale === "it" ? next.label.it : next.label.en}
                 <ArrowRight className="h-4 w-4" />

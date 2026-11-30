@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
 import { MAINTENANCE_CATEGORIES, type MaintenanceCategory } from "@/lib/types";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 export default function RequestsPage() {
@@ -29,6 +30,7 @@ export default function RequestsPage() {
   const [availability, setAvailability] = useState("");
   const [photoAttached, setPhotoAttached] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { isNew, seen } = useUnreadTargets("/resident/requests", "resident");
   const [comment, setComment] = useState("");
 
   const selected = useMemo(
@@ -135,11 +137,16 @@ export default function RequestsPage() {
           <button
             key={item.id}
             type="button"
-            onClick={() => setSelectedId(item.id)}
+            onClick={() => {
+              seen(item.id);
+              setSelectedId(item.id);
+            }}
             className={`w-full rounded-lg border px-3 py-3 text-left transition-colors ${
               selected?.id === item.id
                 ? "border-[var(--accent)] bg-[var(--accent-soft)]/40"
-                : "border-[var(--border)] bg-[var(--surface)]"
+                : isNew(item.id)
+                  ? `border-[var(--border)] ${NEW_ITEM_CLASS}`
+                  : "border-[var(--border)] bg-[var(--surface)]"
             }`}
           >
             <div className="flex items-start justify-between gap-2">

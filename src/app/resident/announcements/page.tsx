@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getActiveResidentContext } from "@/lib/resident-context";
+import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
+import { cn } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 export default function AnnouncementsPage() {
@@ -15,6 +17,7 @@ export default function AnnouncementsPage() {
   const ctx = useResidenceStore(getActiveResidentContext);
   const t = getDictionary(locale);
   const dateLocale = locale === "it" ? it : enUS;
+  const { isNew, seen } = useUnreadTargets("/resident/announcements", "resident");
 
   return (
     <div className="space-y-4">
@@ -45,7 +48,11 @@ export default function AnnouncementsPage() {
       ) : (
         <div className="space-y-2">
           {ctx.announcements.map((item) => (
-            <Card key={item.id}>
+            <Card
+              key={item.id}
+              onClick={() => seen(item.id)}
+              className={cn(isNew(item.id) && NEW_ITEM_CLASS)}
+            >
               <CardHeader>
                 <CardTitle>{item.title}</CardTitle>
                 <CardDescription>
