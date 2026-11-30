@@ -16,6 +16,7 @@ export function ConfirmDialog({
   open: boolean;
   title: string;
   children: React.ReactNode;
+  /** Empty hides the confirm button (a step that only offers choices). */
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
@@ -51,9 +52,11 @@ export function ConfirmDialog({
           <Button variant="outline" size="sm" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button size="sm" onClick={onConfirm} autoFocus>
-            {confirmLabel}
-          </Button>
+          {confirmLabel ? (
+            <Button size="sm" onClick={onConfirm} autoFocus>
+              {confirmLabel}
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

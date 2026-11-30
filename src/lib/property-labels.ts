@@ -16,6 +16,9 @@ export function paymentMethodLabel(locale: Locale, method: string): string {
   if (method === "Bonifico") {
     return locale === "it" ? "Bonifico" : "Bank transfer";
   }
+  if (method === "Card") {
+    return locale === "it" ? "Carta" : "Card";
+  }
   return method;
 }
 

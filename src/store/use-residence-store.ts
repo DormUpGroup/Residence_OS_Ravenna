@@ -166,6 +166,8 @@ type ResidenceActions = {
   revokePaymentConfirmation: (id: string) => boolean;
   /** Charges a paid payment again with a new due date and tells the payer. */
   reissuePayment: (id: string, newDueDate: string) => boolean;
+  /** Card payment through the online checkout: confirmed on the spot, no receipt to check. */
+  payOnline: (id: string) => boolean;
   sendPaymentReminder: (id: string) => boolean;
 
   createTask: (input: {
@@ -2142,6 +2144,53 @@ export const useResidenceStore = create<ResidenceStore>()(
             ...s.notifications,
           ],
           activityLog: pushActivity(s.activityLog, who, "Re-issued payment request", `${id} → ${newDueDate}`),
+        }));
+        return true;
+      },
+
+      payOnline: (id) => {
+        const state = get();
+        const payment = state.payments.find((p) => p.id === id);
+        if (!payment || (payment.status !== "pending" && payment.status !== "overdue")) return false;
+        const payer = payment.residentId
+          ? state.residents.find((r) => r.id === payment.residentId)
+          : state.applicants.find((a) => a.id === payment.applicantId);
+        const name = payer ? `${payer.firstName} ${payer.lastName}` : "";
+        set((s) => ({
+          payments: s.payments.map((p) =>
+            p.id === id
+              ? {
+                  ...p,
+                  status: "paid" as PaymentStatus,
+                  paidAt: nowIso(),
+                  method: "Card",
+                  verifiedBy: "Stripe",
+                  proofRejectedAt: undefined,
+                  proofRejectionReason: undefined,
+                }
+              : p,
+          ),
+          notifications: [
+            payerNotice(
+              s,
+              payment,
+              "Pagamento ricevuto",
+              "Payment received",
+              `Abbiamo ricevuto il pagamento con carta di ${formatEuro(payment.amount, "it")}.`,
+              `We received your ${formatEuro(payment.amount, "en")} card payment.`,
+            ),
+            {
+              id: uid("ntf"),
+              role: "manager" as const,
+              title: s.locale === "it" ? "Pagamento online ricevuto" : "Online payment received",
+              body: `${name} — ${formatEuro(payment.amount, s.locale)}`,
+              createdAt: nowIso(),
+              read: false,
+              href: `/manage/payments?payment=${payment.id}`,
+            },
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(s.activityLog, name || "Resident", "Paid online by card", id),
         }));
         return true;
       },

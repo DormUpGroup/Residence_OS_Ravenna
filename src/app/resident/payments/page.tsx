@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CreditCard, Landmark } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,13 @@ import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
 import { cn } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { paymentTypeLabel, statusLabel } from "@/lib/i18n/enum-labels";
+
+/** Soft tint for a payment that still needs paying: yellow while pending, red once overdue. */
+function paymentTint(status: string) {
+  if (status === "overdue") return "border-red-200 bg-red-50";
+  if (status === "pending") return "border-amber-200 bg-amber-50";
+  return "";
+}
 
 function paymentBadgeVariant(status: string) {
   if (status === "overdue") return "danger" as const;
@@ -35,6 +42,13 @@ export default function PaymentsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // "Pay" shows the bank details and, once the transfer is done, sends the receipt for checking.
   const [payingId, setPayingId] = useState<string | null>(null);
+  // Pay opens a choice: bank transfer (details, then the receipt) or online card checkout.
+  const [payMethod, setPayMethod] = useState<"choose" | "bank" | "card">("choose");
+  const payOnline = useResidenceStore((s) => s.payOnline);
+  const closePay = () => {
+    setPayingId(null);
+    setPayMethod("choose");
+  };
   const { isNew, seen } = useUnreadTargets("/resident/payments", "resident");
 
   if (!ctx?.resident) return null;
@@ -60,7 +74,7 @@ export default function PaymentsPage() {
         <p className="mt-1 text-sm text-[var(--muted)]">{t.resident.description}</p>
       </div>
 
-      <Card>
+      <Card className={cn(nextRent && paymentTint(nextRent.status))}>
         <CardHeader>
           <CardDescription>{t.resident.nextRent}</CardDescription>
           <CardTitle className="text-2xl tabular-nums">
@@ -208,6 +222,7 @@ export default function PaymentsPage() {
               onClick={() => seen(payment.id)}
               className={cn(
                 "flex items-center justify-between gap-3 rounded-md border border-[var(--border)] px-3 py-2.5",
+                paymentTint(payment.status),
                 isNew(payment.id) && NEW_ITEM_CLASS,
               )}
             >
@@ -222,21 +237,26 @@ export default function PaymentsPage() {
                 <div className="text-sm font-semibold tabular-nums">
                   {formatEuro(payment.amount, locale)}
                 </div>
-                <Badge variant={paymentBadgeVariant(payment.status)} className="mt-1">
+                <div className="mt-1 flex flex-wrap items-center justify-end gap-3">
+                <Badge variant={paymentBadgeVariant(payment.status)}>
                   {payment.status === "proof_submitted"
                     ? t.manage.proofSubmitted
                     : statusLabel(locale, payment.status)}
                 </Badge>
+                {payment.status === "pending" || payment.status === "overdue" ? (
+                  <Button size="sm" onClick={() => {
+                      setPayMethod("choose");
+                      setPayingId(payment.id);
+                    }}>
+                    {locale === "it" ? "Paga" : "Pay"}
+                  </Button>
+                ) : null}
+                </div>
                 {payment.paidAt ? (
                   <div className="mt-1 text-[11px] text-[var(--muted)]">
                     {locale === "it" ? "Pagato il" : "Paid on"}{" "}
                     {format(parseISO(payment.paidAt), "d MMM yyyy", { locale: dateLocale })}
                   </div>
-                ) : null}
-                {payment.status === "pending" || payment.status === "overdue" ? (
-                  <Button size="sm" className="mt-2" onClick={() => setPayingId(payment.id)}>
-                    {locale === "it" ? "Paga" : "Pay"}
-                  </Button>
                 ) : null}
               </div>
             </div>
@@ -254,18 +274,91 @@ export default function PaymentsPage() {
               )}`
             : ""
         }
-        confirmLabel={locale === "it" ? "Ho pagato" : "I have paid"}
+        confirmLabel={
+          payMethod === "bank"
+            ? locale === "it" ? "Ho pagato" : "I have paid"
+            : payMethod === "card"
+              ? `${locale === "it" ? "Paga" : "Pay"} ${formatEuro(
+                  payments.find((p) => p.id === payingId)?.amount ?? 0,
+                  locale,
+                )}`
+              : ""
+        }
         cancelLabel={locale === "it" ? "Annulla" : "Cancel"}
         onConfirm={() => {
           if (!payingId) return;
-          submitPaymentProof(payingId, "", `bonifico-${payingId}.pdf`);
-          toast.success(t.resident.proofSubmitted);
-          setPayingId(null);
+          if (payMethod === "card") {
+            payOnline(payingId);
+            toast.success(locale === "it" ? "Pagamento ricevuto" : "Payment received");
+          } else {
+            submitPaymentProof(payingId, "", `bonifico-${payingId}.pdf`);
+            toast.success(t.resident.proofSubmitted);
+          }
+          closePay();
         }}
-        onCancel={() => setPayingId(null)}
+        onCancel={closePay}
       >
-        {payingId ? (
+        {payingId && payMethod === "choose" ? (
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setPayMethod("bank")}
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
+            >
+              <Landmark className="h-6 w-6" />
+              <span className="text-sm font-medium">
+                {locale === "it" ? "Bonifico" : "Bank transfer"}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPayMethod("card")}
+              aria-label="Stripe"
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
+            >
+              <span className="text-2xl font-bold tracking-tight text-[#635bff]">stripe</span>
+              <span className="flex items-center gap-1 text-xs text-[var(--muted)]">
+                <CreditCard className="h-3.5 w-3.5" />
+                {locale === "it" ? "Carta" : "Card"}
+              </span>
+            </button>
+          </div>
+        ) : null}
+        {payingId && payMethod === "card" ? (
+          <div className="space-y-3 text-[var(--foreground)]">
+            <p className="text-[var(--muted)]">
+              {locale === "it"
+                ? "Pagamento sicuro con carta tramite Stripe."
+                : "Secure card payment through Stripe."}
+            </p>
+            <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+              <div className="text-lg font-bold tracking-tight text-[#635bff]">stripe</div>
+              <div className="rounded-md border border-[var(--border)] px-3 py-2 font-mono text-xs">
+                4242 4242 4242 4242
+              </div>
+              <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+                <div className="rounded-md border border-[var(--border)] px-3 py-2">12 / 28</div>
+                <div className="rounded-md border border-[var(--border)] px-3 py-2">123</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPayMethod("choose")}
+              className="text-xs text-[var(--accent)]"
+            >
+              {locale === "it" ? "← Cambia metodo" : "← Change method"}
+            </button>
+          </div>
+        ) : null}
+        {payingId && payMethod === "bank" ? (
           <>
+            <button
+              type="button"
+              onClick={() => setPayMethod("choose")}
+              className="text-xs text-[var(--accent)]"
+            >
+              {locale === "it" ? "← Cambia metodo" : "← Change method"}
+            </button>
             <p>
               {locale === "it"
                 ? "Fai un bonifico con i dati qui sotto, poi conferma. L'amministrazione verificherà il pagamento."
