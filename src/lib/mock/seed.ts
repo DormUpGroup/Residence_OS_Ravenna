@@ -1420,7 +1420,7 @@ export function createSeedState(): ResidenceState {
       body: "Yuki Tanaka ha inviato una richiesta di alloggio.",
       createdAt: "2026-11-20T16:12:00.000Z",
       read: false,
-      href: "/manage/applications",
+      href: "/manage/applications?id=app-04",
     },
     {
       id: "ntf-02",
@@ -1429,7 +1429,7 @@ export function createSeedState(): ResidenceState {
       body: "Giulia Ferretti — affitto novembre non saldato.",
       createdAt: "2026-11-20T11:05:00.000Z",
       read: false,
-      href: "/manage/payments",
+      href: "/manage/payments?payment=pay-03",
     },
     {
       id: "ntf-03",
@@ -1456,7 +1456,7 @@ export function createSeedState(): ResidenceState {
       body: "Passport scan — Yuki Tanaka in coda review.",
       createdAt: "2026-11-21T11:05:00.000Z",
       read: false,
-      href: "/manage/contracts",
+      href: "/manage/applications?id=app-04",
     },
   ];
 

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { BellRing, CheckCircle2, XCircle } from "lucide-react";
+import { BellRing, CheckCircle2, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/manage/page-header";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { paymentStaffActions, type PaymentStaffAction } from "@/lib/payment-acti
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { paymentMethodLabel } from "@/lib/property-labels";
-import { selectOverviewMetrics } from "@/lib/selectors";
+import { getBedContext, selectOverviewMetrics } from "@/lib/selectors";
 import type { Locale, Payment, PaymentStatus, PaymentType, ResidenceState } from "@/lib/types";
 import { cn, formatEuro } from "@/lib/utils";
 import { NEW_ITEM_CLASS, useUnreadTargets } from "@/hooks/use-unread-targets";
@@ -73,6 +73,7 @@ function PaymentsView() {
   const { isNew, seen } = useUnreadTargets("/manage/payments");
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | "all">("all");
   const [typeFilter, setTypeFilter] = useState<PaymentType | "all">("all");
+  const [search, setSearch] = useState("");
 
   const dateLocale = locale === "it" ? it : enUS;
   const metrics = selectOverviewMetrics(state);
@@ -121,12 +122,28 @@ function PaymentsView() {
 
   const outstandingAmount = outstanding.reduce((sum, p) => sum + p.amount, 0);
 
+  // Search text per payment: payer name, room/bed codes and the due date (ISO and as shown).
+  const searchText = (p: Payment) => {
+    const bedId = p.residentId
+      ? state.residents.find((r) => r.id === p.residentId)?.bedId
+      : state.applications.find((a) => a.applicantId === p.applicantId)?.assignedBedId;
+    const ctx = bedId ? getBedContext(state, bedId) : null;
+    const room = ctx
+      ? [ctx.apartment?.code, ctx.room?.code, ctx.bed.code].filter(Boolean).join(" ")
+      : "";
+    const shown = format(parseISO(p.dueDate), "d MMM yyyy", { locale: dateLocale });
+    return `${payerLabel(state, p)} ${room} ${p.dueDate} ${shown}`.toLowerCase();
+  };
+
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return [...state.payments]
+      .filter((p) => (q ? searchText(p).includes(q) : true))
       .filter((p) => (statusFilter === "all" ? true : p.status === statusFilter))
       .filter((p) => (typeFilter === "all" ? true : p.type === typeFilter))
       .sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
-  }, [state.payments, statusFilter, typeFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, statusFilter, typeFilter, search, dateLocale]);
 
   const pendingPayment = pending ? state.payments.find((p) => p.id === pending.id) : undefined;
 
@@ -259,6 +276,17 @@ function PaymentsView() {
           <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>{t(locale, "Storico pagamenti", "Payment history")}</CardTitle>
             <div className="flex flex-wrap gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--muted)]" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t(locale, "Cerca nome, camera, data…", "Search name, room, date…")}
+                  aria-label={t(locale, "Cerca pagamenti", "Search payments")}
+                  className={cn(selectClass, "w-60 pl-8")}
+                />
+              </div>
               <select
                 className={selectClass}
                 value={statusFilter}

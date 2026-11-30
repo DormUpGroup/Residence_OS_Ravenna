@@ -541,7 +541,7 @@ function MaintenanceRow({
       className={cn(
         "rounded-lg border p-3",
         highlighted ? "border-[var(--accent)]" : "border-[var(--border)]",
-        isNew ? "bg-amber-50" : highlighted && "bg-[var(--accent-soft)]/40",
+        isNew ? "bg-amber-100" : highlighted && "bg-[var(--accent-soft)]/40",
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">

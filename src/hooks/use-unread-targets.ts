@@ -3,7 +3,7 @@ import { unreadTargetIds } from "@/lib/nav-unread";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 /** Light-yellow marker for an item with unread news. */
-export const NEW_ITEM_CLASS = "bg-amber-50 hover:bg-amber-100";
+export const NEW_ITEM_CLASS = "bg-amber-100 hover:bg-amber-200";
 
 /**
  * Records of a menu category that carry unread news. `isNew(id)` drives the yellow highlight

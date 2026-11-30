@@ -81,7 +81,7 @@ export function PortalBell({ role }: { role: "applicant" | "resident" }) {
                 );
                 const cls = cn(
                   "block rounded-md px-2 py-2 text-left",
-                  n.read ? "hover:bg-[var(--surface-muted)]" : "bg-amber-50 hover:bg-amber-100",
+                  n.read ? "hover:bg-[var(--surface-muted)]" : "bg-amber-100 hover:bg-amber-200",
                 );
                 return (
                   <li key={n.id}>
