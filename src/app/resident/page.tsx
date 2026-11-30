@@ -172,7 +172,12 @@ export default function ResidentHomePage() {
                     </Button>
                   </>
                 ) : (
-                  <Button asChild size="sm">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="border-2 !border-[var(--accent)] bg-transparent !text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                  >
                     <Link href="/resident/requests">{t.resident.reportProblem}</Link>
                   </Button>
                 )}
