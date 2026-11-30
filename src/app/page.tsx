@@ -192,7 +192,8 @@ export default function DemoEntryPage() {
             </Link>
           </div>
         </div>
-        <dl className="mt-8 grid w-full grid-cols-3 gap-y-5 text-center md:mt-12 md:grid-cols-5">
+        {/* Phone: 3 + 2 on a 6-column grid, the second row centred under the gaps. */}
+        <dl className="mt-8 grid w-full grid-cols-6 gap-y-5 text-center md:mt-12 md:grid-cols-5">
           <div
             className={cn(
               "col-span-full h-px origin-left bg-white/30 transition-transform",
@@ -203,7 +204,11 @@ export default function DemoEntryPage() {
             aria-hidden
           />
           {stats.map(([value, label], i) => (
-            <div key={String(label)} className={cn("pt-6", item)} style={delay(250 + i * 50)}>
+            <div
+              key={String(label)}
+              className={cn("col-span-2 pt-6 md:col-span-1", i === 3 && "col-start-2 md:col-start-auto", item)}
+              style={delay(250 + i * 50)}
+            >
               <dd className={cn("text-2xl font-semibold tabular-nums", SHADOW)}>{value}</dd>
               <dt className={cn("mt-1 text-xs uppercase tracking-wide text-white/90", SHADOW)}>{label}</dt>
             </div>

@@ -1,6 +1,22 @@
 # Residence OS — Progress
 
-Last updated: 2026-11-26 (demo blockers: resident selector, switcher overlay, demo clock)
+Last updated: 2026-11-30 (mobile layout: burger menu on phones)
+
+## Mobile layout (branch `claude/mobile-layout-menu-phone-96a60f`)
+
+- [x] Shared `MobileNav` (`src/components/layout/mobile-nav.tsx`): burger button (44px, `md:hidden`) and a left sheet portaled to `<body>` (above the role switcher). Closes on item click, backdrop, close button, Escape and any route change; locks page scroll while open. Unread counts shown per item and as a dot on the burger.
+- [x] Applicant: the horizontally scrolling pill strip is now desktop-only; on phones the header is burger + logo + current page name. Nav items got Lucide icons.
+- [x] Resident: bottom tab bar removed (8 items did not fit); burger + current page name in the header, unread badges kept in the sheet. The role switcher no longer needs the `bottom-20` offset.
+- [x] Manage: the sidebar was hidden on phones with no replacement; the topbar now has the burger with the same items (`manageNav`, `useManageNavCounts` exported from `manage-sidebar.tsx`). Manage pages themselves were not reworked.
+- Verified on the production build at 375x812: every `/applicant/*` and `/resident/*` route plus `/manage` has no horizontal overflow (iframe crawl, element bounds); menu open, item navigation, Escape close and scroll unlock checked by hand on applicant, resident and manage; desktop layout unchanged. Typecheck and eslint clean. Not verified: EN labels on phone, real iOS/Android devices (safe-area), tablet widths, manage pages on phones beyond the overview.
+- [x] Entry screen figures on phones: 3 + 2 on a 6-column grid, the second row centred (desktop keeps 5 in a row).
+- [x] Manage overview on phones: Daily priorities, Upcoming events, Recent activity and Apartment occupancy start collapsed to their title with an item count (`CollapsibleCard`, `src/components/ui/collapsible-card.tsx`); always open from `md`.
+- [x] Occupancy timeline: the sticky bed label sits above booking bars (`z-[5]` vs `z-[2]`), so bars no longer slide over room names when scrolling sideways.
+- [x] Residents, Contracts and Payments tables: the name / payer column stays pinned while the table scrolls sideways. Rows use opaque colours (selected/hover tints via `color-mix`) and the pinned cell inherits them. Contracts: only the table scrolls, title and search stay in view. Payments stat cards are a 2x2 grid on phones.
+- [x] Application drawer on phones: the single-column grid let rows shrink (`min-h-0` in a fixed-height dialog), so the management panel was drawn over contact and accommodation; `min-h-0` is now `md:` only and the column is `minmax(0,1fr)`.
+- Verified at 375x812 on the production build: pinned cells stay at the left edge after scrolling 300px, no page overflow, drawer sections stacked without overlap; desktop drawer and overview unchanged. Not verified: timeline bar colours (occupied bars are grey by design at every width; colouring them like the map is an open question).
+- Build note: this worktree has no own `node_modules`; Turbopack refuses modules outside the project root, so the check build used a temporary `turbopack.root` (not committed).
+
 
 ## Demo blockers (branch `fix/demo-blockers`)
 

@@ -43,7 +43,6 @@ export function DemoRoleSwitcher() {
   const residents = useResidenceStore((s) => s.residents);
 
   const t = getDictionary(locale);
-  const onResident = pathname.startsWith("/resident");
 
   if (!mounted) return null;
 
@@ -72,10 +71,7 @@ export function DemoRoleSwitcher() {
 
   return (
     <div
-      className={cn(
-        "pointer-events-none fixed right-3 z-50 w-[min(18rem,calc(100vw-1.5rem))]",
-        onResident ? "bottom-20" : "bottom-3",
-      )}
+      className="pointer-events-none fixed bottom-3 right-3 z-50 w-[min(18rem,calc(100vw-1.5rem))]"
     >
       {open ? (
         <div className="pointer-events-auto mb-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm">

@@ -368,11 +368,11 @@ function ContractsView() {
           </section>
         ) : null}
 
-        <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="min-w-0 overflow-hidden rounded-lg border border-[var(--border)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
               <h2 className="text-sm font-semibold">{t(locale, "Contratti", "Contracts")}</h2>
-              <div className="relative">
+              <div className="relative w-full sm:w-auto">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--muted)]" />
                 <input
                   type="search"
@@ -380,14 +380,16 @@ function ContractsView() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t(locale, "Cerca nome o camera…", "Search name or room…")}
                   aria-label={t(locale, "Cerca contratti", "Search contracts")}
-                  className="h-9 w-56 rounded-md border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  className="h-9 w-full rounded-md border sm:w-56 border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-sm text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 />
               </div>
             </div>
+            {/* Only the table scrolls sideways; the title and search stay put. */}
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[11px] uppercase tracking-wide text-[var(--muted)]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">{t(locale, "Residente", "Resident")}</th>
+                  <th className="sticky left-0 z-[1] bg-[var(--surface-muted)] shadow-[inset_-1px_0_0_var(--border)] px-3 py-2 font-medium">{t(locale, "Residente", "Resident")}</th>
                   <th className="px-3 py-2 font-medium">{t(locale, "Alloggio", "Unit")}</th>
                   <th className="px-3 py-2 font-medium">{t(locale, "Periodo", "Period")}</th>
                   <th className="px-3 py-2 font-medium">{t(locale, "Canone", "Rent")}</th>
@@ -398,12 +400,15 @@ function ContractsView() {
                 {visibleContracts.map((c) => (
                   <tr
                     key={c.id}
+                    // Opaque row colours: the pinned name cell inherits them.
                     className={`cursor-pointer border-b border-[var(--border)] hover:bg-[var(--surface-muted)] ${
-                      selectedContractId === c.id ? "bg-[var(--accent-soft)]/40" : ""
+                      selectedContractId === c.id
+                        ? "bg-[color-mix(in_srgb,var(--accent-soft)_40%,var(--background))]"
+                        : "bg-[var(--background)]"
                     }`}
                     onClick={() => setSelectedContractId(c.id)}
                   >
-                    <td className="px-3 py-2.5 font-medium">
+                    <td className="sticky left-0 z-[1] bg-inherit shadow-[inset_-1px_0_0_var(--border)] px-3 py-2.5 font-medium">
                       {residentName(state, c.residentId)}
                       {c.renewalRequested ? (
                         <Badge variant="warning" className="ml-1.5 text-[10px]">
@@ -425,6 +430,7 @@ function ContractsView() {
                 ))}
               </tbody>
             </table>
+            </div>
             {visibleContracts.length === 0 ? (
               <p className="p-4 text-sm text-[var(--muted)]">
                 {t(locale, "Nessun contratto trovato.", "No contracts found.")}

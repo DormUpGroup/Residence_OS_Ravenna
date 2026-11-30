@@ -13,6 +13,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { PortalBell } from "@/components/notifications/portal-bell";
 import { unreadCountsForResident } from "@/lib/nav-unread";
 import { PropertyLogo } from "@/components/media/property-photo";
@@ -60,6 +61,24 @@ export function ResidentShell({ children }: { children: React.ReactNode }) {
     const category = opened === "/resident/renewal" || opened === "/resident/guide" ? "/resident/accommodation" : opened;
     markCategoryRead(category);
   }, [pathname, notifications, markCategoryRead]);
+
+  const label = (labelKey: (typeof NAV)[number]["labelKey"], own?: boolean) =>
+    own ? t.resident.myAccommodation : t.nav[labelKey];
+  const mobileItems = NAV.map(({ href, labelKey, icon, exact, own }) => ({
+    href,
+    label: label(labelKey, own),
+    icon,
+    count: counts[href],
+    active: isActive(pathname, href, exact),
+  }));
+  const currentLabel =
+    mobileItems.find((item) => item.active)?.label ??
+    // Renewal and guide are reached from the accommodation page.
+    (pathname.startsWith("/resident/renewal")
+      ? t.nav.renewal
+      : pathname.startsWith("/resident/guide")
+        ? t.nav.guide
+        : t.resident.title);
 
   return (
     <div className="flex min-h-full flex-1 bg-[var(--brand-warm)]">
@@ -109,15 +128,16 @@ export function ResidentShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col md:pl-56">
         <header className="sticky top-0 z-20 border-b border-[var(--border)] border-t-[3px] border-t-[var(--brand-lime)] bg-[var(--surface)] md:border-t-0">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3 md:px-6">
-            <div className="flex min-w-0 items-center gap-2 md:hidden">
-              <PropertyLogo className="h-8 w-[4.75rem]" />
-              <div className="min-w-0">
-                <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--brand-petrol)]">
-                  {t.brand}
+          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-1 px-2 py-2 md:px-6 md:py-3">
+            <div className="flex min-w-0 items-center gap-1 md:hidden">
+              <MobileNav items={mobileItems} eyebrow={t.brand} title={t.resident.title} />
+              <PropertyLogo className="h-8 w-[4.75rem] shrink-0" />
+              <div className="min-w-0 pl-1">
+                <div className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--brand-petrol)]">
+                  {t.resident.title}
                 </div>
                 <div className="truncate text-sm font-semibold text-[var(--foreground)]">
-                  {t.resident.title}
+                  {currentLabel}
                 </div>
               </div>
             </div>
@@ -135,39 +155,10 @@ export function ResidentShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 pb-28 md:px-6 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
           {children}
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] md:hidden">
-          <div className="mx-auto flex max-w-2xl overflow-x-auto">
-            {NAV.map(({ href, labelKey, icon: Icon, exact, own }) => {
-              const active = isActive(pathname, href, exact);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={cn(
-                    "flex min-h-14 min-w-[4.5rem] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] transition-colors",
-                    active
-                      ? "text-[var(--accent)]"
-                      : "text-[var(--muted)] hover:text-[var(--foreground)]",
-                  )}
-                >
-                  <span className="relative">
-                    <Icon className={cn("h-5 w-5", active && "stroke-[2.25]")} />
-                    {counts[href] ? (
-                      <span className="absolute -right-2 -top-1 min-w-4 rounded-full bg-[var(--accent)] px-1 text-[9px] font-medium leading-4 text-white">
-                        {counts[href]}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="font-medium">{own ? t.resident.myAccommodation : t.nav[labelKey]}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
       </div>
     </div>
   );

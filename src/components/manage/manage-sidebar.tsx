@@ -25,7 +25,7 @@ import { secretariatDaysLabel } from "@/lib/property-labels";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
 
-const nav = [
+export const manageNav = [
   { href: "/manage", labelIt: "Panoramica", labelEn: "Overview", icon: Home },
   { href: "/manage/inbox", labelIt: "Inbox", labelEn: "Inbox", icon: Inbox },
   {
@@ -84,20 +84,25 @@ const nav = [
   },
 ];
 
+/** Unread news per manage menu item (shared by the sidebar and the mobile menu). */
+export function useManageNavCounts(): Record<string, number> {
+  const unreadMessages = useResidenceStore((s) =>
+    s.conversations.reduce((sum, c) => sum + c.unreadCount, 0),
+  );
+  const notifications = useResidenceStore((s) => s.notifications);
+  return useMemo(
+    () => ({ ...unreadByCategory(notifications), "/manage/inbox": unreadMessages }),
+    [notifications, unreadMessages],
+  );
+}
+
 export function ManageSidebar() {
   const pathname = usePathname();
   const locale = useResidenceStore((s) => s.locale);
   const property = useResidenceStore((s) => s.property);
   const collapsed = useResidenceStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useResidenceStore((s) => s.setSidebarCollapsed);
-  const unreadMessages = useResidenceStore((s) =>
-    s.conversations.reduce((sum, c) => sum + c.unreadCount, 0),
-  );
-  const notifications = useResidenceStore((s) => s.notifications);
-  const counts = useMemo(
-    () => ({ ...unreadByCategory(notifications), "/manage/inbox": unreadMessages }),
-    [notifications, unreadMessages],
-  ) as Record<string, number>;
+  const counts = useManageNavCounts();
 
   return (
     <aside
@@ -135,7 +140,7 @@ export function ManageSidebar() {
       </div>
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-        {nav.map(({ href, labelIt, labelEn, icon: Icon }) => {
+        {manageNav.map(({ href, labelIt, labelEn, icon: Icon }) => {
           const active =
             href === "/manage" ? pathname === "/manage" : pathname.startsWith(href);
           const count = counts[href] ?? 0;

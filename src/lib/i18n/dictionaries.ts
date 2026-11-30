@@ -48,6 +48,8 @@ const it = {
     accommodation: "Alloggio",
     guide: "Guida",
     renewal: "Rinnovo",
+    openMenu: "Apri menu",
+    closeMenu: "Chiudi menu",
     assistant: "Assistente",
   },
   manage: {
@@ -346,6 +348,8 @@ const en = {
     accommodation: "Accommodation",
     guide: "Guide",
     renewal: "Renewal",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     assistant: "Assistant",
   },
   manage: {

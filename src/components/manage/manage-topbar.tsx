@@ -2,10 +2,14 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell, Search } from "lucide-react";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { manageNav, useManageNavCounts } from "@/components/manage/manage-sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { secretariatDaysLabel } from "@/lib/property-labels";
 import { useResidenceStore } from "@/store/use-residence-store";
 
 export function ManageTopbar() {
@@ -20,6 +24,16 @@ export function ManageTopbar() {
   const activeStaff = useResidenceStore((s) => s.activeStaff);
   const setActiveStaff = useResidenceStore((s) => s.setActiveStaff);
   const markAllNotificationsRead = useResidenceStore((s) => s.markAllNotificationsRead);
+
+  const pathname = usePathname();
+  const navCounts = useManageNavCounts();
+  const mobileItems = manageNav.map(({ href, labelIt, labelEn, icon }) => ({
+    href,
+    label: locale === "it" ? labelIt : labelEn,
+    icon,
+    count: navCounts[href] ?? 0,
+    active: href === "/manage" ? pathname === "/manage" : pathname.startsWith(href),
+  }));
 
   const [query, setQuery] = useState("");
   const [openNotifs, setOpenNotifs] = useState(false);
@@ -65,7 +79,19 @@ export function ManageTopbar() {
   }, [query, residents, applicants, applications, locale]);
 
   return (
-    <div className="flex h-12 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-3 md:px-4">
+    <div className="flex h-12 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-1.5 md:px-4">
+      <MobileNav
+        items={mobileItems}
+        eyebrow="Residence OS"
+        title={property.shortName}
+        footer={
+          <>
+            {property.operator}
+            <br />
+            {secretariatDaysLabel(locale)} · {property.secretariat.hours}
+          </>
+        }
+      />
       <div className="relative hidden min-w-0 flex-1 md:block">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]" />
         <Input

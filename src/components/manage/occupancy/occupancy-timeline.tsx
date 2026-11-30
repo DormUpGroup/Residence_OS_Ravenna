@@ -433,7 +433,7 @@ function BedTimelineRow({
       <button
         type="button"
         onClick={() => onOpenBed(bed.id)}
-        className="sticky left-0 z-[1] flex shrink-0 items-center border-r border-[var(--border)] bg-[var(--surface)] px-2 pl-7 text-left hover:bg-[var(--surface-muted)]"
+        className="sticky left-0 z-[5] flex shrink-0 items-center border-r border-[var(--border)] bg-[var(--surface)] px-2 pl-7 text-left hover:bg-[var(--surface-muted)]"
         style={{ width: LABEL_W, height: ROW_H }}
       >
         <span className="font-mono text-[11px] text-[var(--foreground)]">

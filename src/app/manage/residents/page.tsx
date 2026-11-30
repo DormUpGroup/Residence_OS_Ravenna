@@ -586,7 +586,7 @@ function ResidentsPageContent() {
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[11px] uppercase tracking-wide text-[var(--muted)]">
               <tr>
-                <th className="px-3 py-2 font-medium">{t(locale, "Nome", "Name")}</th>
+                <th className="sticky left-0 z-[1] bg-[var(--surface-muted)] shadow-[inset_-1px_0_0_var(--border)] px-3 py-2 font-medium">{t(locale, "Nome", "Name")}</th>
                 <th className="px-3 py-2 font-medium">{t(locale, "Appartamento", "Apartment")}</th>
                 <th className="px-3 py-2 font-medium">{t(locale, "Camera", "Room")}</th>
                 <th className="px-3 py-2 font-medium">{t(locale, "Contratto", "Contract dates")}</th>
@@ -609,11 +609,14 @@ function ResidentsPageContent() {
                     key={resident.id}
                     className={cn(
                       "cursor-pointer border-b border-[var(--border)]",
-                      isNew(resident.id) ? NEW_ITEM_CLASS : "hover:bg-[var(--surface-muted)]",
+                      // Opaque row colours: the pinned name cell inherits them.
+                      isNew(resident.id)
+                        ? NEW_ITEM_CLASS
+                        : "bg-[var(--background)] hover:bg-[var(--surface-muted)]",
                     )}
                     onClick={() => openResident(resident.id)}
                   >
-                    <td className="px-3 py-2.5 font-medium">
+                    <td className="sticky left-0 z-[1] bg-inherit shadow-[inset_-1px_0_0_var(--border)] px-3 py-2.5 font-medium">
                       {resident.firstName} {resident.lastName}
                     </td>
                     <td className="px-3 py-2.5">{loc.apartment}</td>

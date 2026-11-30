@@ -15,7 +15,7 @@ The entry page is the demonstration home, not a public marketing site. Choose Ma
 
 ## Reset
 
-Open the **Demo** control (bottom-right; above the resident tab bar on a phone) and choose **Reset dati demo** / **Reset demo data**.
+Open the **Demo** control (bottom-right) and choose **Reset dati demo** / **Reset demo data**.
 
 Reset restores the seed: 18 apartments, 36 rooms, 44 beds, and the original people. It also returns to the demo home. Refreshing the browser does **not** reset data; it keeps the current demo.
 

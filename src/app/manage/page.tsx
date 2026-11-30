@@ -8,7 +8,7 @@ import { enUS, it } from "date-fns/locale";
 import { PropertyPhoto } from "@/components/media/property-photo";
 import { BED_DOT_CLASS, BedDots, bedKind } from "@/components/manage/bed-dots";
 import { PageHeader } from "@/components/manage/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   apartmentOccupancy,
@@ -200,13 +200,12 @@ export default function ManageOverviewPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-3">
-          <Card className="xl:col-span-1">
-            <CardHeader>
-              <CardTitle>
-                {locale === "it" ? "Priorità giornaliere" : "Daily priorities"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+          <CollapsibleCard
+            className="xl:col-span-1"
+            title={locale === "it" ? "Priorità giornaliere" : "Daily priorities"}
+            count={tasks.length}
+            contentClassName="space-y-2"
+          >
               {tasks.map(({ task, priority }) => (
                 <Link
                   key={task.id}
@@ -223,16 +222,16 @@ export default function ManageOverviewPage() {
                   <StatusBadge value={priority} />
                 </Link>
               ))}
-            </CardContent>
-          </Card>
+          </CollapsibleCard>
 
-          <Card className="xl:col-span-1">
-            <CardHeader>
-              <CardTitle>
-                {locale === "it" ? "Eventi imminenti" : "Upcoming events"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
+          <CollapsibleCard
+            className="xl:col-span-1"
+            title={locale === "it" ? "Eventi imminenti" : "Upcoming events"}
+            count={
+              Math.min(metrics.arrivalList.length, 4) + Math.min(metrics.departureList.length, 4)
+            }
+            contentClassName="space-y-3 text-sm"
+          >
               <div>
                 <div className="mb-1 text-xs font-medium uppercase text-[var(--muted)]">
                   {locale === "it" ? "Arrivi" : "Arrivals"}
@@ -265,16 +264,14 @@ export default function ManageOverviewPage() {
                   </div>
                 ))}
               </div>
-            </CardContent>
-          </Card>
+          </CollapsibleCard>
 
-          <Card className="xl:col-span-1">
-            <CardHeader>
-              <CardTitle>
-                {locale === "it" ? "Attività recente" : "Recent activity"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+          <CollapsibleCard
+            className="xl:col-span-1"
+            title={locale === "it" ? "Attività recente" : "Recent activity"}
+            count={Math.min(state.activityLog.length, 8)}
+            contentClassName="space-y-2"
+          >
               {state.activityLog.slice(0, 8).map((event) => (
                 <div
                   key={event.id}
@@ -295,20 +292,20 @@ export default function ManageOverviewPage() {
                   </time>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+          </CollapsibleCard>
         </div>
 
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>
-              {locale === "it" ? "Occupazione appartamenti" : "Apartment occupancy"}
-            </CardTitle>
-            <Link href="/manage/occupancy" className="text-xs text-[var(--accent)]">
+        <CollapsibleCard
+          title={locale === "it" ? "Occupazione appartamenti" : "Apartment occupancy"}
+          action={
+            <Link
+              href="/manage/occupancy"
+              className="inline-flex min-h-11 shrink-0 items-center text-xs text-[var(--accent)] md:min-h-0"
+            >
               {locale === "it" ? "Apri timeline" : "Open timeline"}
             </Link>
-          </CardHeader>
-          <CardContent>
+          }
+        >
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 xl:grid-cols-9">
               {aptOcc.map(({ apartment, beds, total }) => {
                 const free = beds.filter((b) => bedKind(apartment, b) === "free").length;
@@ -351,8 +348,7 @@ export default function ManageOverviewPage() {
                 </span>
               ))}
             </div>
-          </CardContent>
-        </Card>
+        </CollapsibleCard>
       </div>
     </>
   );

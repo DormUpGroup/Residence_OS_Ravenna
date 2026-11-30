@@ -68,8 +68,9 @@ Resource scheduler for student housing (multi-month contracts), not a day-grid o
 ### Applicant & Resident portals
 
 - Mobile-first on small screens; desktop widens the content instead of keeping a phone column
-- Resident portal: bottom tab bar on mobile, left sidebar from `md` up, content up to `max-w-5xl`
-- Clear top/bottom navigation on phone; large touch targets (≥44px)
+- Phone navigation (below `md`, all three interfaces): burger button in the header opens a left sheet with the full menu (`MobileNav`, `src/components/layout/mobile-nav.tsx`); the header shows the current page name. No bottom tab bar
+- From `md` up: resident and manage use the left sidebar, applicant the pill row under the header; resident content up to `max-w-5xl`
+- Large touch targets on phone (≥44px); unread counts appear in the sheet and as a dot on the burger
 - Same accent and surface language as management
 
 ## Components

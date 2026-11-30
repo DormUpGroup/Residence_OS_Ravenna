@@ -711,9 +711,9 @@ export function ApplicationDetailDrawer({
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,3fr)_minmax(300px,2fr)] md:overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto md:grid-cols-[minmax(0,3fr)_minmax(300px,2fr)] md:content-stretch md:overflow-hidden">
         {/* Left — information */}
-        <div className="min-h-0 border-b border-[var(--border)] px-4 py-4 sm:px-5 md:overflow-y-auto md:border-b-0 md:border-r">
+        <div className="border-b border-[var(--border)] px-4 py-4 sm:px-5 md:min-h-0 md:overflow-y-auto md:border-b-0 md:border-r">
           <div className="space-y-0 divide-y divide-[var(--border)]">
             <section className="space-y-2.5 pb-4">
               <SectionTitle>{t(locale, "Contatti", "Contact")}</SectionTitle>
@@ -849,7 +849,7 @@ export function ApplicationDetailDrawer({
         </div>
 
         {/* Right — management */}
-        <aside className="order-first flex min-h-0 flex-col border-b border-[var(--border)] bg-[var(--surface-muted)]/35 px-4 py-4 sm:px-5 md:order-none md:overflow-y-auto md:border-b-0">
+        <aside className="order-first flex flex-col border-b border-[var(--border)] bg-[var(--surface-muted)]/35 px-4 py-4 sm:px-5 md:order-none md:min-h-0 md:overflow-y-auto md:border-b-0">
           <div className="space-y-4">
             <div>
               <SectionTitle>{t(locale, "Gestione", "Management")}</SectionTitle>

@@ -252,7 +252,7 @@ function PaymentsView() {
       />
 
       <div className="space-y-4 p-4 md:p-6">
-        <section className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-2 xl:grid-cols-4">
           <Card>
             <CardHeader className="pb-1">
               <CardTitle className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
@@ -393,7 +393,7 @@ function PaymentsView() {
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border)] text-[11px] uppercase tracking-wide text-[var(--muted)]">
-                  <th className="px-4 py-2 font-medium">{t(locale, "Soggetto", "Payer")}</th>
+                  <th className="sticky left-0 z-[1] bg-[var(--surface)] px-4 py-2 font-medium shadow-[inset_-1px_0_0_var(--border)]">{t(locale, "Soggetto", "Payer")}</th>
                   <th className="px-4 py-2 font-medium">{t(locale, "Tipo", "Type")}</th>
                   <th className="px-4 py-2 font-medium">{t(locale, "Importo", "Amount")}</th>
                   <th className="px-4 py-2 font-medium">{t(locale, "Scadenza", "Due")}</th>
@@ -432,15 +432,17 @@ function PaymentsView() {
                       className={cn(
                         "border-b border-[var(--border)] last:border-0",
                         payment.status === "paid" && "cursor-pointer",
+                        // Opaque row colours: the pinned payer cell inherits them.
                         isNew(payment.id)
                           ? NEW_ITEM_CLASS
-                          : cn(
-                              "hover:bg-[var(--surface-muted)]/50",
-                              payment.id === focusPaymentId && "bg-[var(--accent-soft)]/50",
-                            ),
+                          : payment.id === focusPaymentId
+                            ? "bg-[color-mix(in_srgb,var(--accent-soft)_50%,var(--surface))]"
+                            : "bg-[var(--surface)] hover:bg-[color-mix(in_srgb,var(--surface-muted)_50%,var(--surface))]",
                       )}
                     >
-                      <td className="px-4 py-2.5">{payerLabel(state, payment)}</td>
+                      <td className="sticky left-0 z-[1] bg-inherit px-4 py-2.5 shadow-[inset_-1px_0_0_var(--border)]">
+                        {payerLabel(state, payment)}
+                      </td>
                       <td className="px-4 py-2.5">{typeLabel(locale, payment.type)}</td>
                       <td className="px-4 py-2.5 tabular-nums">
                         {formatEuro(payment.amount, locale)}
