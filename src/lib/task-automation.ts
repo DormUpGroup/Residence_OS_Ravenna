@@ -184,6 +184,13 @@ export function applyTaskAutomation(
   for (const payment of next.payments) {
     const before = prevPayments.get(payment.id);
     if (!before || before.status === payment.status) continue;
+    if (
+      before.status === "proof_submitted" &&
+      (payment.status === "pending" || payment.status === "overdue")
+    ) {
+      // A declined receipt ends the verification task; the payer must send a new one.
+      advance({ triggers: ["payment_proof"], relatedId: payment.id }, "done");
+    }
     if (payment.status === "proof_submitted") {
       const who = payment.residentId
         ? next.residents.find((r) => r.id === payment.residentId)

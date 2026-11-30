@@ -126,10 +126,27 @@ export default function ApplicantPaymentsPage() {
             </Button>
           ) : null}
 
+          {deposit?.proofRejectedAt && deposit.status !== "proof_submitted" && deposit.status !== "paid" ? (
+            <Card className="border-[var(--danger)]/40">
+              <CardContent className="py-4 text-sm text-[var(--danger)]">
+                {locale === "it" ? "Ricevuta rifiutata" : "Receipt declined"}
+                {deposit.proofRejectionReason ? `: ${deposit.proofRejectionReason}` : ""}.{" "}
+                {locale === "it" ? "Allega una nuova ricevuta." : "Please attach a new receipt."}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {deposit?.status === "proof_submitted" ? (
-            <Card>
-              <CardContent className="py-4 text-sm text-[var(--muted)]">
-                {t.applicant.proofPending}
+            <Card className="border-amber-300 bg-amber-50">
+              <CardContent className="py-4 text-sm text-[var(--foreground)]">
+                <div className="font-medium">
+                  {locale === "it" ? "Pagamento in attesa" : "Payment pending"}
+                </div>
+                <p className="mt-1 text-[var(--muted)]">
+                  {locale === "it"
+                    ? "L'amministrazione sta elaborando il tuo pagamento. Riceverai una notifica appena verificato."
+                    : "The administration is processing your payment. You will be notified once it is verified."}
+                </p>
                 {deposit.proofFileName ? (
                   <div className="mt-2 font-mono text-xs text-[var(--foreground)]">
                     {deposit.proofFileName}

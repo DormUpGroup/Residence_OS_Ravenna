@@ -20,6 +20,7 @@ import {
 import type {
   Application,
   ApplicationStatus,
+  PaymentStatus,
   Locale,
   ResidenceState,
 } from "@/lib/types";
@@ -49,7 +50,9 @@ type WorkflowActionId =
   | "confirm_contract"
   | "check_in"
   | "reminder"
-  | "offer_reminder";
+  | "offer_reminder"
+  | "payment_reminder"
+  | "mark_received";
 
 type WorkflowAction = {
   id: WorkflowActionId;
@@ -83,6 +86,8 @@ function resolveWorkflowActions(opts: {
   hasAssignedBed: boolean;
   hasPendingDocs: boolean;
   hasMissingDocs: boolean;
+  /** Status of the applicant's deposit payment, when one exists. */
+  depositStatus?: PaymentStatus;
 }): {
   primary: WorkflowAction | null;
   secondary: WorkflowAction[];
@@ -126,6 +131,16 @@ function resolveWorkflowActions(opts: {
       labelIt: "Promemoria offerta",
       labelEn: "Offer reminder",
     },
+    payment_reminder: {
+      id: "payment_reminder",
+      labelIt: "Promemoria pagamento",
+      labelEn: "Payment reminder",
+    },
+    mark_received: {
+      id: "mark_received",
+      labelIt: "Segna deposito ricevuto",
+      labelEn: "Mark deposit received",
+    },
   };
 
   const available = new Set<WorkflowActionId>();
@@ -153,7 +168,13 @@ function resolveWorkflowActions(opts: {
     available.add("offer_reminder");
   }
   if (opts.status === "deposit_pending") {
-    available.add("verify_deposit");
+    // Verify only against an attached receipt; otherwise remind, or record that the money arrived.
+    if (opts.depositStatus === "proof_submitted") {
+      available.add("verify_deposit");
+    } else {
+      available.add("payment_reminder");
+      available.add("mark_received");
+    }
   }
   if (opts.status === "contract_ready") {
     available.add("confirm_contract");
@@ -170,6 +191,8 @@ function resolveWorkflowActions(opts: {
     "check_in",
     "reminder",
     "offer_reminder",
+    "payment_reminder",
+    "mark_received",
   ];
 
   let primary: WorkflowAction | null = null;
@@ -200,8 +223,8 @@ function resolveWorkflowActions(opts: {
       en: "Waiting for the applicant's documents.",
     },
     deposit_pending: {
-      it: "In attesa del pagamento del deposito: verifica quando i fondi sono arrivati.",
-      en: "Waiting for the deposit: verify once the funds have arrived.",
+      it: "In attesa del deposito: verifica solo con la ricevuta allegata, altrimenti invia un promemoria.",
+      en: "Waiting for the deposit: verify only once a receipt is attached, otherwise send a reminder.",
     },
     contract_ready: {
       it: "In attesa della firma del contratto da parte del candidato.",
@@ -384,6 +407,8 @@ export function ApplicationDetailDrawer({
   const requestBedChange = useResidenceStore((s) => s.requestBedChange);
   const sendOffer = useResidenceStore((s) => s.sendOffer);
   const verifyDepositForApplication = useResidenceStore((s) => s.verifyDepositForApplication);
+  const sendPaymentReminder = useResidenceStore((s) => s.sendPaymentReminder);
+  const [depositDialog, setDepositDialog] = useState<"verify" | "received" | null>(null);
   const completeCheckIn = useResidenceStore((s) => s.completeCheckIn);
   const confirmDemoContract = useResidenceStore((s) => s.confirmDemoContract);
   const sendDocumentReminder = useResidenceStore((s) => s.sendDocumentReminder);
@@ -470,8 +495,11 @@ export function ApplicationDetailDrawer({
       hasAssignedBed: Boolean(application.assignedBedId),
       hasPendingDocs,
       hasMissingDocs: application.missingDocuments.length > 0,
+      depositStatus: state.payments.find(
+        (p) => p.applicantId === application.applicantId && p.type === "deposit",
+      )?.status,
     });
-  }, [application, hasPendingDocs]);
+  }, [application, hasPendingDocs, state.payments]);
 
   if (!application || !applicant) {
     return (
@@ -535,9 +563,19 @@ export function ApplicationDetailDrawer({
     else toast.error(t(locale, "Assegna un letto prima", "Assign a bed first"));
   }
 
-  function handleVerifyDeposit() {
-    verifyDepositForApplication(application!.id);
-    toast.success(t(locale, "Deposito verificato", "Deposit verified"));
+  function handleVerifyDeposit(received: boolean) {
+    const ok = verifyDepositForApplication(application!.id, { received });
+    if (ok) toast.success(t(locale, "Deposito verificato", "Deposit verified"));
+    else toast.error(t(locale, "Serve una ricevuta allegata", "A receipt must be attached first"));
+  }
+
+  function handlePaymentReminder() {
+    const deposit = state.payments.find(
+      (p) => p.applicantId === application!.applicantId && p.type === "deposit",
+    );
+    if (deposit && sendPaymentReminder(deposit.id)) {
+      toast.success(t(locale, "Promemoria inviato", "Reminder sent"));
+    } else toast.error(t(locale, "Nessun pagamento in attesa", "No payment is waiting"));
   }
 
   function handleCheckIn() {
@@ -579,7 +617,13 @@ export function ApplicationDetailDrawer({
         handleApproveDocs();
         break;
       case "verify_deposit":
-        handleVerifyDeposit();
+        setDepositDialog("verify");
+        break;
+      case "mark_received":
+        setDepositDialog("received");
+        break;
+      case "payment_reminder":
+        handlePaymentReminder();
         break;
       case "confirm_contract":
         handleConfirmContract();
@@ -975,6 +1019,43 @@ export function ApplicationDetailDrawer({
           </div>
         </aside>
       </div>
+      <ConfirmDialog
+        open={depositDialog !== null}
+        title={
+          depositDialog === "received"
+            ? t(locale, "Segnare il deposito come ricevuto?", "Mark the deposit as received?")
+            : t(locale, "Verificare il deposito?", "Verify the deposit?")
+        }
+        confirmLabel={t(locale, "Conferma", "Confirm")}
+        cancelLabel={t(locale, "Annulla", "Cancel")}
+        onConfirm={() => {
+          handleVerifyDeposit(depositDialog === "received");
+          setDepositDialog(null);
+        }}
+        onCancel={() => setDepositDialog(null)}
+      >
+        <p>
+          {depositDialog === "received"
+            ? t(
+                locale,
+                "Nessuna ricevuta allegata: confermi che i fondi sono arrivati sul conto. La candidatura passa a «Contratto pronto».",
+                "No receipt is attached: you confirm the money reached the account. The application moves to \u201cContract ready\u201d.",
+              )
+            : t(
+                locale,
+                "Confermi di aver controllato la ricevuta bancaria allegata. La candidatura passa a «Contratto pronto».",
+                "You confirm you checked the attached bank receipt. The application moves to \u201cContract ready\u201d.",
+              )}
+        </p>
+        <p>
+          {t(
+            locale,
+            `L'azione sarà registrata a nome di ${activeStaff}.`,
+            `The action will be recorded under ${activeStaff}'s name.`,
+          )}
+        </p>
+      </ConfirmDialog>
+
       <ConfirmDialog
         open={statusDialog !== null}
         title={

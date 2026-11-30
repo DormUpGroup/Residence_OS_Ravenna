@@ -9,6 +9,7 @@ import {
   UserRound,
   Wrench,
 } from "lucide-react";
+import { PortalBell } from "@/components/notifications/portal-bell";
 import { PropertyLogo } from "@/components/media/property-photo";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useResidenceStore } from "@/store/use-residence-store";
@@ -90,6 +91,9 @@ export function ResidentShell({ children }: { children: React.ReactNode }) {
               <div className="truncate text-sm font-semibold text-[var(--foreground)]">
                 {t.resident.title}
               </div>
+            </div>
+            <div className="ml-auto">
+              <PortalBell role="resident" />
             </div>
           </div>
         </header>

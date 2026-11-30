@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -53,6 +54,8 @@ export function OccupancyTimeline({
   onOpenApartment,
   onModeCycle,
   highlightedBedIds,
+  focusApartmentId,
+  onClearFocus,
 }: {
   locale: Locale;
   state: ResidenceState;
@@ -67,9 +70,31 @@ export function OccupancyTimeline({
   onOpenApartment?: (apartmentId: string) => void;
   onModeCycle?: (direction: 1 | -1) => void;
   highlightedBedIds?: Set<string> | null;
+  /** Apartment to bring into view and tint (set when arriving from an overview tile). */
+  focusApartmentId?: string | null;
+  /** Called when the pointer reaches the focused apartment: the tint then goes away. */
+  onClearFocus?: () => void;
 }) {
   const dateLocale = locale === "it" ? it : enUS;
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Arriving from a tile: scroll the apartment to the top instead of starting at the first bed.
+  useEffect(() => {
+    if (!focusApartmentId) return;
+    const container = scrollRef.current;
+    const target = container?.querySelector<HTMLElement>(`[data-apartment="${focusApartmentId}"]`);
+    if (container && target) {
+      const header = container.querySelector<HTMLElement>("[data-timeline-header]");
+      const offset =
+        target.getBoundingClientRect().top -
+        container.getBoundingClientRect().top +
+        container.scrollTop -
+        (header?.offsetHeight ?? 0);
+      container.scrollTo({ top: Math.max(0, offset) });
+    }
+    // Only on arrival; later hover clearing must not scroll again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusApartmentId === null]);
 
   const geometry = useMemo(
     () =>
@@ -125,7 +150,18 @@ export function OccupancyTimeline({
           }).length;
 
           return (
-            <div key={apartment.id}>
+            <div
+              key={apartment.id}
+              data-apartment={apartment.id}
+              className="relative"
+              onMouseEnter={apartment.id === focusApartmentId ? onClearFocus : undefined}
+            >
+              {apartment.id === focusApartmentId ? (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 z-20 bg-amber-300/25 ring-2 ring-inset ring-amber-400"
+                />
+              ) : null}
               <ApartmentGroupRow
                 locale={locale}
                 apartment={apartment}
@@ -190,6 +226,7 @@ function TimelineHeader({
 }) {
   return (
     <div
+      data-timeline-header
       className="sticky top-0 z-20 flex border-b border-[var(--border)] bg-[var(--surface)]"
       style={{ height: HEADER_H }}
     >

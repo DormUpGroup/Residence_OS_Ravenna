@@ -4,10 +4,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { CheckCircle2 } from "lucide-react";
+import { BellRing, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/manage/page-header";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { paymentStaffActions, type PaymentStaffAction } from "@/lib/payment-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { paymentMethodLabel } from "@/lib/property-labels";
@@ -60,6 +62,12 @@ function PaymentsView() {
   const locale = useResidenceStore((s) => s.locale);
   const state = useResidenceStore();
   const verifyPayment = useResidenceStore((s) => s.verifyPayment);
+  const rejectPaymentProof = useResidenceStore((s) => s.rejectPaymentProof);
+  const sendPaymentReminder = useResidenceStore((s) => s.sendPaymentReminder);
+  const activeStaff = useResidenceStore((s) => s.activeStaff);
+  // Verify / mark received / decline always ask first; a reminder is a single click.
+  const [pending, setPending] = useState<{ id: string; action: PaymentStaffAction } | null>(null);
+  const [reason, setReason] = useState("");
 
   const focusPaymentId = useSearchParams().get("payment");
   const { isNew, seen } = useUnreadTargets("/manage/payments");
@@ -120,11 +128,54 @@ function PaymentsView() {
       .sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
   }, [state.payments, statusFilter, typeFilter]);
 
-  const handleVerify = (id: string) => {
-    verifyPayment(id, locale === "it" ? "Marianna" : "Marianna");
-    toast.success(
-      t(locale, "Bonifico verificato e registrato.", "Bank transfer verified and recorded."),
-    );
+  const pendingPayment = pending ? state.payments.find((p) => p.id === pending.id) : undefined;
+
+  const handleRemind = (id: string) => {
+    if (sendPaymentReminder(id)) {
+      toast.success(t(locale, "Promemoria inviato.", "Reminder sent."));
+    }
+  };
+
+  const confirmPending = () => {
+    if (!pending) return;
+    const { id, action } = pending;
+    if (action === "decline") {
+      rejectPaymentProof(id, reason);
+      toast.success(t(locale, "Ricevuta rifiutata, il pagatore è stato avvisato.", "Receipt declined, the payer was notified."));
+    } else if (verifyPayment(id, { received: action === "mark_received" })) {
+      toast.success(
+        action === "mark_received"
+          ? t(locale, "Pagamento segnato come ricevuto.", "Payment marked as received.")
+          : t(locale, "Bonifico verificato e registrato.", "Bank transfer verified and recorded."),
+      );
+    }
+    setPending(null);
+    setReason("");
+  };
+
+  const dialogTitle = {
+    verify: t(locale, "Verificare il pagamento?", "Verify the payment?"),
+    mark_received: t(locale, "Segnare come ricevuto?", "Mark as received?"),
+    decline: t(locale, "Rifiutare la ricevuta?", "Decline the receipt?"),
+    remind: "",
+  };
+  const dialogText = {
+    verify: t(
+      locale,
+      "Confermi di aver controllato la ricevuta bancaria allegata. Il pagamento risulterà pagato.",
+      "You confirm you checked the attached bank receipt. The payment will be marked as paid.",
+    ),
+    mark_received: t(
+      locale,
+      "Nessuna ricevuta allegata: confermi che i fondi sono arrivati sul conto. Il pagamento risulterà pagato.",
+      "No receipt is attached: you confirm the money reached the account. The payment will be marked as paid.",
+    ),
+    decline: t(
+      locale,
+      "Il pagatore riceverà una notifica e potrà allegare una nuova ricevuta.",
+      "The payer will be notified and can attach a new receipt.",
+    ),
+    remind: "",
   };
 
   return (
@@ -250,9 +301,7 @@ function PaymentsView() {
               </thead>
               <tbody>
                 {filtered.map((payment) => {
-                  const canVerify = ["pending", "overdue", "proof_submitted"].includes(
-                    payment.status,
-                  );
+                  const actions = paymentStaffActions(payment);
                   return (
                     <tr
                       key={payment.id}
@@ -286,16 +335,52 @@ function PaymentsView() {
                             : "—")}
                       </td>
                       <td className="px-4 py-2.5 text-right">
-                        {canVerify ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1"
-                            onClick={() => handleVerify(payment.id)}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {t(locale, "Verifica", "Verify")}
-                          </Button>
+                        {actions.length > 0 ? (
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {actions.includes("remind") ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1"
+                                onClick={() => handleRemind(payment.id)}
+                              >
+                                <BellRing className="h-3.5 w-3.5" />
+                                {t(locale, "Ricorda", "Remind")}
+                              </Button>
+                            ) : null}
+                            {actions.includes("mark_received") ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8"
+                                onClick={() => setPending({ id: payment.id, action: "mark_received" })}
+                              >
+                                {t(locale, "Segna ricevuto", "Mark received")}
+                              </Button>
+                            ) : null}
+                            {actions.includes("verify") ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1"
+                                onClick={() => setPending({ id: payment.id, action: "verify" })}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {t(locale, "Verifica", "Verify")}
+                              </Button>
+                            ) : null}
+                            {actions.includes("decline") ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 gap-1"
+                                onClick={() => setPending({ id: payment.id, action: "decline" })}
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                {t(locale, "Rifiuta", "Decline")}
+                              </Button>
+                            ) : null}
+                          </div>
                         ) : payment.verifiedBy ? (
                           <span className="text-[11px] text-[var(--muted)]">
                             {payment.verifiedBy}
@@ -316,6 +401,43 @@ function PaymentsView() {
         </Card>
 
       </div>
+
+      <ConfirmDialog
+        open={pending !== null && pendingPayment !== undefined}
+        title={pending ? dialogTitle[pending.action] : ""}
+        confirmLabel={t(locale, "Conferma", "Confirm")}
+        cancelLabel={t(locale, "Annulla", "Cancel")}
+        onConfirm={confirmPending}
+        onCancel={() => {
+          setPending(null);
+          setReason("");
+        }}
+      >
+        {pending && pendingPayment ? (
+          <>
+            <p className="font-medium text-[var(--foreground)]">
+              {payerLabel(state, pendingPayment)} · {typeLabel(locale, pendingPayment.type)} ·{" "}
+              {formatEuro(pendingPayment.amount, locale)}
+            </p>
+            <p>{dialogText[pending.action]}</p>
+            {pending.action === "decline" ? (
+              <input
+                className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)]"
+                placeholder={t(locale, "Motivo (facoltativo)", "Reason (optional)")}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            ) : null}
+            <p>
+              {t(
+                locale,
+                `L'azione sarà registrata a nome di ${activeStaff}.`,
+                `The action will be recorded under ${activeStaff}'s name.`,
+              )}
+            </p>
+          </>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }

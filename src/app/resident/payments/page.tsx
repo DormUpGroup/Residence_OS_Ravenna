@@ -116,6 +116,34 @@ export default function PaymentsPage() {
         </CardContent>
       </Card>
 
+      {payments.some((p) => p.status === "proof_submitted") ? (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardContent className="py-4 text-sm">
+            <div className="font-medium">
+              {locale === "it" ? "Pagamento in attesa" : "Payment pending"}
+            </div>
+            <p className="mt-1 text-[var(--muted)]">
+              {locale === "it"
+                ? "L'amministrazione sta elaborando il tuo pagamento. Riceverai una notifica appena verificato."
+                : "The administration is processing your payment. You will be notified once it is verified."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {payments
+        .filter((p) => p.proofRejectedAt && p.status !== "proof_submitted" && p.status !== "paid")
+        .map((p) => (
+          <Card key={p.id} className="border-[var(--danger)]/40">
+            <CardContent className="py-4 text-sm text-[var(--danger)]">
+              {locale === "it" ? "Ricevuta rifiutata" : "Receipt declined"} ·{" "}
+              {paymentTypeLabel(locale, p.type)}
+              {p.proofRejectionReason ? `: ${p.proofRejectionReason}` : ""}.{" "}
+              {locale === "it" ? "Allega una nuova ricevuta." : "Please attach a new receipt."}
+            </CardContent>
+          </Card>
+        ))}
+
       {targetId ? (
         <Card>
           <CardHeader>

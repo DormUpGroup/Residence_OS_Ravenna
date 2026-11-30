@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PropertyLogo } from "@/components/media/property-photo";
+import { PortalBell } from "@/components/notifications/portal-bell";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function PortalShell({ children, variant, nav, wideRoutes = [] }: PortalS
               </div>
             </div>
           </div>
+          <PortalBell role={variant} />
         </div>
         <nav
           className={cn(

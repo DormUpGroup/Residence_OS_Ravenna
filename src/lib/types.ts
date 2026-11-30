@@ -263,6 +263,10 @@ export interface Payment {
   proofSubmittedAt?: string;
   proofNote?: string;
   proofFileName?: string;
+  /** Set when staff declined the attached receipt; cleared on the next submission. */
+  proofRejectedAt?: string;
+  proofRejectionReason?: string;
+  lastReminderAt?: string;
 }
 
 export interface Conversation {
@@ -393,6 +397,8 @@ export interface NotificationItem {
   createdAt: string;
   read: boolean;
   href?: string;
+  /** Applicant or resident the notice is for; absent means every user of the role. */
+  recipientId?: string;
 }
 
 export interface ActivityEvent {

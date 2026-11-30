@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   differenceInCalendarDays,
   format,
@@ -84,7 +85,17 @@ function bedSearchMatch(
 }
 
 export default function OccupancyPage() {
+  return (
+    <Suspense fallback={null}>
+      <OccupancyView />
+    </Suspense>
+  );
+}
+
+function OccupancyView() {
   const state = useResidenceStore();
+  const focusParam = useSearchParams().get("apartment");
+  const [focusApartmentId, setFocusApartmentId] = useState<string | null>(focusParam);
   const locale = useResidenceStore((s) => s.locale);
   const dateLocale = locale === "it" ? it : enUS;
 
@@ -978,6 +989,8 @@ export default function OccupancyPage() {
             onOpenApartment={setSelectedApartmentId}
             onModeCycle={cycleMode}
             highlightedBedIds={onlyAvailable ? availableBedIds : null}
+            focusApartmentId={focusApartmentId}
+            onClearFocus={() => setFocusApartmentId(null)}
           />
         ) : (
           <div className="min-h-0 flex-1 overflow-auto px-4 pb-20 md:px-5">

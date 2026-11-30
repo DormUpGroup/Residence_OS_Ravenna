@@ -322,7 +322,7 @@ export default function ManageOverviewPage() {
                 return (
                   <Link
                     key={apartment.id}
-                    href="/manage/occupancy"
+                    href={`/manage/occupancy?apartment=${apartment.id}`}
                     aria-label={
                       locale === "it"
                         ? `${apartment.code}: ${free} posti liberi su ${total}`

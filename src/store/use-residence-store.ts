@@ -55,6 +55,7 @@ import {
   residentInquiryBody,
   stayFromMonths,
 } from "@/lib/simulated-ai";
+import { format } from "date-fns";
 import { formatEuro } from "@/lib/utils";
 import { DEMO_TODAY, demoNowIso } from "@/lib/demo-clock";
 import { localizeValue } from "@/lib/i18n/content";
@@ -146,14 +147,18 @@ type ResidenceActions = {
     subject?: string;
     body: string;
   }) => string;
-  verifyDepositForApplication: (applicationId: string) => void;
+  /** Verifies the deposit: needs an attached receipt, or `received` when the money arrived without one. */
+  verifyDepositForApplication: (applicationId: string, opts?: { received?: boolean }) => boolean;
   completeCheckIn: (applicationId: string) => boolean;
 
   updateResident: (id: string, patch: Partial<Resident>) => void;
 
   reviewDocument: (id: string, status: DocumentReviewStatus, notes?: string) => void;
 
-  verifyPayment: (id: string, verifiedBy?: string) => void;
+  /** Needs an attached receipt, or `received` when the money arrived without one. */
+  verifyPayment: (id: string, opts?: { received?: boolean }) => boolean;
+  rejectPaymentProof: (id: string, reason?: string) => boolean;
+  sendPaymentReminder: (id: string) => boolean;
 
   createTask: (input: {
     title: string;
@@ -291,6 +296,35 @@ function localizeCollections(locale: Locale, state: ResidenceState): Partial<Res
     out[key] = localizeValue(locale, state[key]);
   }
   return out as Partial<ResidenceState>;
+}
+
+/** A payment is verified on a bank receipt, or when staff say the money arrived without one. */
+function canVerifyPayment(payment: Payment, received?: boolean) {
+  if (payment.status === "paid" || payment.status === "cancelled") return false;
+  return payment.status === "proof_submitted" || Boolean(received);
+}
+
+/** Notice for the person who owes a payment, shown in their portal's bell. */
+function payerNotice(
+  state: ResidenceState,
+  payment: Payment,
+  titleIt: string,
+  titleEn: string,
+  bodyIt: string,
+  bodyEn: string,
+): NotificationItem {
+  const forApplicant = Boolean(payment.applicantId) && !payment.residentId;
+  const it = state.locale === "it";
+  return {
+    id: uid("ntf"),
+    role: forApplicant ? "applicant" : "resident",
+    recipientId: forApplicant ? payment.applicantId : payment.residentId,
+    title: it ? titleIt : titleEn,
+    body: it ? bodyIt : bodyEn,
+    createdAt: nowIso(),
+    read: false,
+    href: forApplicant ? "/applicant/payments" : "/resident/payments",
+  };
 }
 
 /** Stages in which the applicant may upload documents. */
@@ -1558,7 +1592,14 @@ export const useResidenceStore = create<ResidenceStore>()(
         return cnvId;
       },
 
-      verifyDepositForApplication: (applicationId) =>
+      verifyDepositForApplication: (applicationId, opts) => {
+        const current = get();
+        const target = current.applications.find((a) => a.id === applicationId);
+        const deposit = current.payments.find(
+          (p) => p.applicantId === target?.applicantId && p.type === "deposit",
+        );
+        if (!target || !deposit || !canVerifyPayment(deposit, opts?.received)) return false;
+        const who = current.activeStaff;
         set((state) => {
           const app = state.applications.find((a) => a.id === applicationId);
           if (!app) return state;
@@ -1573,7 +1614,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                     ...p,
                     status: "paid" as PaymentStatus,
                     paidAt: nowIso(),
-                    verifiedBy: "Marianna",
+                    verifiedBy: who,
                   }
                 : p,
             ),
@@ -1603,7 +1644,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                       {
                         id: uid("atl"),
                         at: nowIso(),
-                        actor: "Marianna",
+                        actor: who,
                         label: "Deposit verified",
                       },
                     ],
@@ -1628,12 +1669,16 @@ export const useResidenceStore = create<ResidenceStore>()(
             ],
             activityLog: pushActivity(
               state.activityLog,
-              "Marianna",
-              "Verified deposit",
+              who,
+              opts?.received && deposit.status !== "proof_submitted"
+                ? "Marked deposit as received"
+                : "Verified deposit",
               applicationId,
             ),
           };
-        }),
+        });
+        return true;
+      },
 
       completeCheckIn: (applicationId) => {
         const state = get();
@@ -1917,35 +1962,92 @@ export const useResidenceStore = create<ResidenceStore>()(
           };
         }),
 
-      verifyPayment: (id, verifiedBy = "Marianna") => {
+      verifyPayment: (id, opts) => {
         const state = get();
         const payment = state.payments.find((p) => p.id === id);
-        if (
-          payment?.applicantId &&
-          payment.type === "deposit" &&
-          payment.status !== "paid"
-        ) {
-          const app = state.applications.find(
-            (a) => a.applicantId === payment.applicantId,
-          );
-          if (app) {
-            get().verifyDepositForApplication(app.id);
-            return;
-          }
+        if (!payment || !canVerifyPayment(payment, opts?.received)) return false;
+        if (payment.applicantId && payment.type === "deposit") {
+          const app = state.applications.find((a) => a.applicantId === payment.applicantId);
+          if (app) return get().verifyDepositForApplication(app.id, opts);
         }
+        const who = state.activeStaff;
+        set((s) => ({
+          payments: s.payments.map((p) =>
+            p.id === id ? { ...p, status: "paid" as PaymentStatus, paidAt: nowIso(), verifiedBy: who } : p,
+          ),
+          notifications: [
+            payerNotice(s, payment, "Pagamento confermato", "Payment confirmed", "Abbiamo registrato il tuo pagamento.", "We have recorded your payment."),
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(
+            s.activityLog,
+            who,
+            opts?.received && payment.status !== "proof_submitted" ? "Marked payment as received" : "Verified payment",
+            id,
+          ),
+        }));
+        return true;
+      },
+
+      rejectPaymentProof: (id, reason) => {
+        const state = get();
+        const payment = state.payments.find((p) => p.id === id);
+        if (payment?.status !== "proof_submitted") return false;
+        const who = state.activeStaff;
+        const nextStatus: PaymentStatus =
+          payment.dueDate < format(DEMO_TODAY, "yyyy-MM-dd") ? "overdue" : "pending";
+        const note = reason?.trim() || undefined;
         set((s) => ({
           payments: s.payments.map((p) =>
             p.id === id
               ? {
                   ...p,
-                  status: "paid" as PaymentStatus,
-                  paidAt: nowIso(),
-                  verifiedBy,
+                  status: nextStatus,
+                  proofSubmittedAt: undefined,
+                  proofNote: undefined,
+                  proofFileName: undefined,
+                  proofRejectedAt: nowIso(),
+                  proofRejectionReason: note,
                 }
               : p,
           ),
-          activityLog: pushActivity(s.activityLog, verifiedBy, "Verified payment", id),
+          notifications: [
+            payerNotice(
+              s,
+              payment,
+              "Ricevuta rifiutata",
+              "Payment proof declined",
+              `La ricevuta non è stata accettata${note ? `: ${note}` : ""}. Allega una nuova ricevuta.`,
+              `Your receipt was not accepted${note ? `: ${note}` : ""}. Please attach a new receipt.`,
+            ),
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(s.activityLog, who, "Declined payment proof", note ? `${id}: ${note}` : id),
         }));
+        return true;
+      },
+
+      sendPaymentReminder: (id) => {
+        const state = get();
+        const payment = state.payments.find((p) => p.id === id);
+        if (!payment || (payment.status !== "pending" && payment.status !== "overdue")) return false;
+        const who = state.activeStaff;
+        set((s) => ({
+          payments: s.payments.map((p) => (p.id === id ? { ...p, lastReminderAt: nowIso() } : p)),
+          notifications: [
+            payerNotice(
+              s,
+              payment,
+              "Promemoria di pagamento",
+              "Payment reminder",
+              `Ricordiamo il pagamento di ${formatEuro(payment.amount, "it")} in scadenza il ${payment.dueDate}.`,
+              `A reminder about your ${formatEuro(payment.amount, "en")} payment due ${payment.dueDate}.`,
+            ),
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(s.activityLog, who, "Sent payment reminder", id),
+        }));
+        return true;
       },
 
       createTask: (input) =>
@@ -2269,6 +2371,8 @@ export const useResidenceStore = create<ResidenceStore>()(
                     proofSubmittedAt: nowIso(),
                     proofNote: note,
                     proofFileName: fileName ?? `bonifico-${id}.pdf`,
+                    proofRejectedAt: undefined,
+                    proofRejectionReason: undefined,
                   }
                 : p,
             ),
@@ -2292,6 +2396,14 @@ export const useResidenceStore = create<ResidenceStore>()(
                   )
                 : state.applications,
             notifications: [
+              payerNotice(
+                state,
+                payment,
+                "Pagamento in attesa",
+                "Payment pending",
+                "L'amministrazione sta elaborando il tuo pagamento.",
+                "The administration is processing your payment.",
+              ),
               {
                 id: uid("ntf"),
                 role: "manager" as const,
