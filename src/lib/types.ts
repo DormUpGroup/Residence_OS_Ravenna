@@ -267,6 +267,8 @@ export interface Payment {
   proofRejectedAt?: string;
   proofRejectionReason?: string;
   lastReminderAt?: string;
+  /** Day (yyyy-MM-dd) of the last automatic due-date reminder, so it is sent once a day. */
+  lastAutoReminderOn?: string;
 }
 
 export interface Conversation {

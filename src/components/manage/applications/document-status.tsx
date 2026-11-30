@@ -2,6 +2,8 @@
 
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { format, parseISO } from "date-fns";
+import { enUS, it } from "date-fns/locale";
 import { Check, CircleAlert, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -34,10 +36,16 @@ export function DocumentChecklist({
   items,
   locale,
   className,
+  onOpenDocument,
+  isNewDocument,
 }: {
   items: ApplicationDocItem[];
   locale: Locale;
   className?: string;
+  /** When set, rows with an uploaded file are clickable and open it. */
+  onOpenDocument?: (document: NonNullable<ApplicationDocItem["document"]>) => void;
+  /** Rows for documents with unread news are tinted light yellow until opened. */
+  isNewDocument?: (documentId: string) => boolean;
 }) {
   if (items.length === 0) {
     return (
@@ -51,7 +59,28 @@ export function DocumentChecklist({
       {items.map((item) => {
         const { icon: Icon, tone } = STATUS_STYLE[item.status];
         return (
-          <li key={item.key} className="flex items-start gap-2 text-sm">
+          <li
+            key={item.key}
+            className={cn(
+              "flex items-start gap-2 rounded-md text-sm",
+              item.document && isNewDocument?.(item.document.id) && "bg-amber-100",
+              item.document && onOpenDocument && "cursor-pointer hover:bg-[var(--surface-muted)]",
+              item.document && isNewDocument?.(item.document.id) && onOpenDocument && "hover:bg-amber-200",
+            )}
+            onClick={item.document && onOpenDocument ? () => onOpenDocument(item.document!) : undefined}
+            role={item.document && onOpenDocument ? "button" : undefined}
+            tabIndex={item.document && onOpenDocument ? 0 : undefined}
+            onKeyDown={
+              item.document && onOpenDocument
+                ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenDocument(item.document!);
+                    }
+                  }
+                : undefined
+            }
+          >
             <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", tone)} aria-hidden />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
@@ -65,6 +94,13 @@ export function DocumentChecklist({
               {item.document?.fileName ? (
                 <div className="truncate text-[11px] text-[var(--muted)]">
                   {item.document.fileName}
+                  {item.document.uploadedAt
+                    ? ` · ${t(locale, "caricato il", "uploaded")} ${format(
+                        parseISO(item.document.uploadedAt),
+                        "d MMM yyyy, HH:mm",
+                        { locale: locale === "it" ? it : enUS },
+                      )}`
+                    : ""}
                 </div>
               ) : null}
               {item.document?.notes ? (

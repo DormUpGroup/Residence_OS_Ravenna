@@ -8,12 +8,14 @@ import {
   parseISO,
 } from "date-fns";
 import { enUS, it } from "date-fns/locale";
+import { Download, ExternalLink, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/manage/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
+import { buildContractPdf, contractFile } from "@/lib/contract-file";
 import { getBedContext, stayExtensionSlot } from "@/lib/selectors";
 import type { Contract, DocumentRecord, Locale, ResidenceState } from "@/lib/types";
 import { formatEuro } from "@/lib/utils";
@@ -253,6 +255,28 @@ function ContractsView() {
     return buildContractPreviewHtml(locale, state, selectedContract);
   }, [locale, state, selectedContract]);
 
+  // The contract as an attached PDF: generated from the record, opened or saved on demand.
+  const attachment = useMemo(() => {
+    if (!selectedContract) return null;
+    const file = contractFile(state, selectedContract, locale);
+    return { file, bytes: buildContractPdf(file) };
+  }, [locale, state, selectedContract]);
+
+  function openAttachment(download: boolean) {
+    if (!attachment) return;
+    const blob = new Blob([attachment.bytes as BlobPart], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    if (download) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = attachment.file.fileName;
+      link.click();
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
   function handleReview(id: string, status: "approved" | "rejected", notes?: string) {
     reviewDocument(id, status, notes);
     toast.success(
@@ -391,6 +415,30 @@ function ContractsView() {
                 </p>
               )}
             </div>
+            {attachment ? (
+              <div className="border-t border-[var(--border)] p-3">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+                  {t(locale, "File allegato", "Attached file")}
+                </div>
+                <div className="mt-2 flex items-center gap-3 rounded-md border border-[var(--border)] px-3 py-2.5">
+                  <FileText className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{attachment.file.fileName}</div>
+                    <div className="text-[11px] text-[var(--muted)]">
+                      PDF · {(attachment.bytes.length / 1024).toFixed(1)} KB
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => openAttachment(false)}>
+                    <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                    {t(locale, "Apri", "Open")}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => openAttachment(true)}>
+                    <Download className="mr-1 h-3.5 w-3.5" />
+                    {t(locale, "Scarica", "Download")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </aside>
         </div>
 

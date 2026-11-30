@@ -8,7 +8,10 @@ import { toast } from "sonner";
 import { RoomTypeCompactThumb } from "@/components/media/room-type-media";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { BedDrawer } from "@/components/manage/occupancy/bed-drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { buildContractPdf, documentFile } from "@/lib/contract-file";
+import { unreadDocumentIds } from "@/lib/nav-unread";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
@@ -20,6 +23,7 @@ import {
 import type {
   Application,
   ApplicationStatus,
+  DocumentRecord,
   PaymentStatus,
   Locale,
   ResidenceState,
@@ -408,6 +412,9 @@ export function ApplicationDetailDrawer({
   const sendOffer = useResidenceStore((s) => s.sendOffer);
   const verifyDepositForApplication = useResidenceStore((s) => s.verifyDepositForApplication);
   const sendPaymentReminder = useResidenceStore((s) => s.sendPaymentReminder);
+  const markDocumentSeen = useResidenceStore((s) => s.markDocumentSeen);
+  // Room/bed data of the assigned bed, opened from the Accommodation section.
+  const [bedDetailId, setBedDetailId] = useState<string | null>(null);
   const [depositDialog, setDepositDialog] = useState<"verify" | "received" | null>(null);
   const completeCheckIn = useResidenceStore((s) => s.completeCheckIn);
   const confirmDemoContract = useResidenceStore((s) => s.confirmDemoContract);
@@ -424,7 +431,8 @@ export function ApplicationDetailDrawer({
 
   // After the offer the bed is fixed unless the applicant agrees to a proposed change.
   const bedLocked = application
-    ? ["offer_sent", "offer_accepted", "documents_pending", "deposit_pending", "contract_ready", "confirmed"].includes(
+    ? Boolean(application.assignedBedId) &&
+      ["offer_sent", "offer_accepted", "documents_pending", "deposit_pending", "contract_ready", "confirmed"].includes(
         application.status,
       )
     : false;
@@ -521,6 +529,18 @@ export function ApplicationDetailDrawer({
   const roomTypeForMedia =
     (pickBedId ? getBedContext(state, pickBedId)?.room?.type : undefined) ??
     application.preferredRoomType;
+
+  const newDocIds = unreadDocumentIds(state.notifications);
+
+  // Opening a document clears its "new" marker and shows the file (generated PDF) in a new tab.
+  function openDocument(doc: DocumentRecord) {
+    markDocumentSeen(doc.id);
+    const file = documentFile(doc, title, locale);
+    const blob = new Blob([buildContractPdf(file) as BlobPart], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 
   const lastEvent = application.timeline[application.timeline.length - 1];
   const canRevert = Boolean(
@@ -727,7 +747,18 @@ export function ApplicationDetailDrawer({
                     })}
                   </FieldRow>
                   <FieldRow label={t(locale, "Letto assegnato", "Assigned bed")}>
-                    {bedLabel(state, application.assignedBedId)}
+                    {application.assignedBedId ? (
+                      <button
+                        type="button"
+                        onClick={() => setBedDetailId(application.assignedBedId!)}
+                        className="font-medium text-[var(--accent)] underline-offset-2 hover:underline"
+                        title={t(locale, "Apri i dati della camera", "Open room details")}
+                      >
+                        {bedLabel(state, application.assignedBedId)}
+                      </button>
+                    ) : (
+                      "—"
+                    )}
                   </FieldRow>
                 </dl>
               </div>
@@ -748,7 +779,12 @@ export function ApplicationDetailDrawer({
                         )}
                 </span>
               </div>
-              <DocumentChecklist items={docChecklist} locale={locale} />
+              <DocumentChecklist
+                items={docChecklist}
+                locale={locale}
+                onOpenDocument={openDocument}
+                isNewDocument={(id) => newDocIds.has(id)}
+              />
             </section>
 
             {(application.notes || applicant.notes) && (
@@ -1100,6 +1136,12 @@ export function ApplicationDetailDrawer({
           </p>
         ) : null}
       </ConfirmDialog>
+      <BedDrawer
+        bedId={bedDetailId}
+        open={bedDetailId !== null}
+        onClose={() => setBedDetailId(null)}
+        locale={locale}
+      />
     </Drawer>
   );
 }

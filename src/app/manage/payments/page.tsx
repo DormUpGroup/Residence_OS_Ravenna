@@ -4,11 +4,12 @@ import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { BellRing, CheckCircle2, Search, XCircle } from "lucide-react";
+import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/manage/page-header";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Drawer } from "@/components/ui/drawer";
 import { paymentStaffActions, type PaymentStaffAction } from "@/lib/payment-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -63,17 +64,25 @@ function PaymentsView() {
   const state = useResidenceStore();
   const verifyPayment = useResidenceStore((s) => s.verifyPayment);
   const rejectPaymentProof = useResidenceStore((s) => s.rejectPaymentProof);
+  const revokePaymentConfirmation = useResidenceStore((s) => s.revokePaymentConfirmation);
+  const reissuePayment = useResidenceStore((s) => s.reissuePayment);
+  const [paidAction, setPaidAction] = useState<"revoke" | "reissue" | null>(null);
+  const [newDueDate, setNewDueDate] = useState("");
   const sendPaymentReminder = useResidenceStore((s) => s.sendPaymentReminder);
   const activeStaff = useResidenceStore((s) => s.activeStaff);
   // Verify / mark received / decline always ask first; a reminder is a single click.
   const [pending, setPending] = useState<{ id: string; action: PaymentStaffAction } | null>(null);
   const [reason, setReason] = useState("");
+  // A paid payment opens its details (payment date, who verified, method, receipt).
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detailPayment = detailId ? state.payments.find((p) => p.id === detailId) : undefined;
 
   const focusPaymentId = useSearchParams().get("payment");
   const { isNew, seen } = useUnreadTargets("/manage/payments");
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | "all">("all");
   const [typeFilter, setTypeFilter] = useState<PaymentType | "all">("all");
   const [search, setSearch] = useState("");
+  const [monthFilter, setMonthFilter] = useState<string>("all");
 
   const dateLocale = locale === "it" ? it : enUS;
   const metrics = selectOverviewMetrics(state);
@@ -162,6 +171,21 @@ function PaymentsView() {
       received: items.filter((p) => p.status === "paid").reduce((sum, p) => sum + p.amount, 0),
     }));
   }, [filtered, dateLocale]);
+
+  // "all" keeps one flat list; a chosen month shows only that month with its totals.
+  const shownMonths = useMemo(
+    () =>
+      monthFilter === "all"
+        ? [{ key: "all", label: "", items: filtered, expected: 0, received: 0 }]
+        : months.filter((m) => m.key === monthFilter),
+    [monthFilter, months, filtered],
+  );
+  const monthIndex = months.findIndex((m) => m.key === monthFilter);
+  const stepMonth = (delta: number) => {
+    // months are newest first: +1 goes to an earlier month
+    const next = months[(monthIndex < 0 ? (delta > 0 ? -1 : months.length) : monthIndex) + delta];
+    if (next) setMonthFilter(next.key);
+  };
 
   const handleRemind = (id: string) => {
     if (sendPaymentReminder(id)) {
@@ -303,6 +327,41 @@ function PaymentsView() {
                   className={cn(selectClass, "w-60 pl-8")}
                 />
               </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="h-9 w-9"
+                  aria-label={t(locale, "Mese precedente", "Previous month")}
+                  disabled={monthFilter === "all" || monthIndex >= months.length - 1}
+                  onClick={() => stepMonth(1)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <select
+                  className={cn(selectClass, "min-w-[9.5rem] capitalize")}
+                  value={monthFilter}
+                  onChange={(e) => setMonthFilter(e.target.value)}
+                  aria-label={t(locale, "Filtra mese", "Filter month")}
+                >
+                  <option value="all">{t(locale, "Tutti i mesi", "All months")}</option>
+                  {months.map((m) => (
+                    <option key={m.key} value={m.key}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="h-9 w-9"
+                  aria-label={t(locale, "Mese successivo", "Next month")}
+                  disabled={monthFilter === "all" || monthIndex <= 0}
+                  onClick={() => stepMonth(-1)}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
               <select
                 className={selectClass}
                 value={statusFilter}
@@ -344,8 +403,9 @@ function PaymentsView() {
                 </tr>
               </thead>
               <tbody>
-                {months.map((month) => (
+                {shownMonths.map((month) => (
                   <Fragment key={month.key}>
+                    {month.key !== "all" ? (
                     <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60">
                       <td colSpan={7} className="px-4 py-2">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -358,15 +418,20 @@ function PaymentsView() {
                         </div>
                       </td>
                     </tr>
+                    ) : null}
                 {month.items.map((payment) => {
                   const actions = paymentStaffActions(payment);
                   return (
                     <tr
                       key={payment.id}
                       id={`payment-${payment.id}`}
-                      onClick={() => seen(payment.id)}
+                      onClick={() => {
+                        seen(payment.id);
+                        if (payment.status === "paid") setDetailId(payment.id);
+                      }}
                       className={cn(
                         "border-b border-[var(--border)] last:border-0",
+                        payment.status === "paid" && "cursor-pointer",
                         isNew(payment.id)
                           ? NEW_ITEM_CLASS
                           : cn(
@@ -409,11 +474,17 @@ function PaymentsView() {
                             {actions.includes("mark_received") ? (
                               <Button
                                 size="sm"
-                                variant="ghost"
-                                className="h-8"
+                                variant="outline"
+                                className="h-8 gap-1"
+                                title={t(
+                                  locale,
+                                  "Senza ricevuta: conferma che i fondi sono arrivati",
+                                  "No receipt: confirm the money has arrived",
+                                )}
                                 onClick={() => setPending({ id: payment.id, action: "mark_received" })}
                               >
-                                {t(locale, "Segna ricevuto", "Mark received")}
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {t(locale, "Verifica", "Verify")}
                               </Button>
                             ) : null}
                             {actions.includes("verify") ? (
@@ -430,7 +501,7 @@ function PaymentsView() {
                             {actions.includes("decline") ? (
                               <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 className="h-8 gap-1"
                                 onClick={() => setPending({ id: payment.id, action: "decline" })}
                               >
@@ -461,6 +532,141 @@ function PaymentsView() {
         </Card>
 
       </div>
+
+      <Drawer
+        open={detailPayment !== undefined}
+        onClose={() => setDetailId(null)}
+        title={t(locale, "Dettaglio pagamento", "Payment details")}
+        description={detailPayment ? payerLabel(state, detailPayment) : undefined}
+        widthClass="w-[min(92vw,28rem)]"
+      >
+        {detailPayment ? (
+          <div className="mb-4 flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setPaidAction("revoke")}>
+              {t(locale, "Annulla conferma", "Cancel confirmation")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setNewDueDate(demoDateIso(7));
+                setPaidAction("reissue");
+              }}
+            >
+              {t(locale, "Emetti di nuovo", "Issue again")}
+            </Button>
+          </div>
+        ) : null}
+        {detailPayment ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
+            {(
+              [
+                [t(locale, "Tipo", "Type"), typeLabel(locale, detailPayment.type)],
+                [t(locale, "Importo", "Amount"), formatEuro(detailPayment.amount, locale)],
+                [
+                  t(locale, "Scadenza", "Due"),
+                  format(parseISO(detailPayment.dueDate), "d MMM yyyy", { locale: dateLocale }),
+                ],
+                [
+                  t(locale, "Data pagamento", "Payment date"),
+                  detailPayment.paidAt
+                    ? format(parseISO(detailPayment.paidAt), "d MMM yyyy, HH:mm", { locale: dateLocale })
+                    : "—",
+                ],
+                [t(locale, "Verificato da", "Verified by"), detailPayment.verifiedBy ?? "—"],
+                [
+                  t(locale, "Metodo", "Method"),
+                  detailPayment.method ? paymentMethodLabel(locale, detailPayment.method) : "—",
+                ],
+                [t(locale, "Riferimento", "Reference"), detailPayment.reference ?? "—"],
+                [t(locale, "Ricevuta", "Receipt"), detailPayment.proofFileName ?? "—"],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-[var(--muted)]">{label}</dt>
+                <dd className="font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </Drawer>
+
+      <ConfirmDialog
+        open={paidAction !== null && detailPayment !== undefined}
+        title={
+          paidAction === "reissue"
+            ? t(locale, "Emettere di nuovo il pagamento?", "Issue the payment again?")
+            : t(locale, "Annullare la conferma?", "Cancel the confirmation?")
+        }
+        confirmLabel={t(locale, "Conferma", "Confirm")}
+        cancelLabel={t(locale, "Annulla", "Cancel")}
+        onConfirm={() => {
+          if (!detailPayment) return;
+          if (paidAction === "revoke") {
+            revokePaymentConfirmation(detailPayment.id);
+            toast.success(
+              t(
+                locale,
+                "Conferma annullata, il pagatore è stato avvisato.",
+                "Confirmation cancelled, the payer was notified.",
+              ),
+            );
+          } else if (paidAction === "reissue") {
+            if (!newDueDate) return;
+            reissuePayment(detailPayment.id, newDueDate);
+            toast.success(
+              t(
+                locale,
+                "Pagamento emesso di nuovo, il pagatore è stato avvisato.",
+                "Payment issued again, the payer was notified.",
+              ),
+            );
+          }
+          setPaidAction(null);
+          setDetailId(null);
+        }}
+        onCancel={() => setPaidAction(null)}
+      >
+        {detailPayment ? (
+          <>
+            <p className="font-medium text-[var(--foreground)]">
+              {payerLabel(state, detailPayment)} · {typeLabel(locale, detailPayment.type)} ·{" "}
+              {formatEuro(detailPayment.amount, locale)}
+            </p>
+            <p>
+              {paidAction === "reissue"
+                ? t(
+                    locale,
+                    "Il pagamento torna «In attesa» con la nuova scadenza e il pagatore riceve una nuova richiesta.",
+                    "The payment goes back to \u201cPending\u201d with the new due date and the payer gets a new request.",
+                  )
+                : t(
+                    locale,
+                    "Il pagamento non risulterà più pagato e il pagatore riceve una notifica. I passaggi già avanzati (ad es. il contratto) non vengono annullati.",
+                    "The payment will no longer count as paid and the payer is notified. Steps already advanced (for example the contract) are not undone.",
+                  )}
+            </p>
+            {paidAction === "reissue" ? (
+              <label className="block space-y-1">
+                <span className="text-xs">{t(locale, "Nuova scadenza", "New due date")}</span>
+                <input
+                  type="date"
+                  value={newDueDate}
+                  onChange={(e) => setNewDueDate(e.target.value)}
+                  className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)]"
+                />
+              </label>
+            ) : null}
+            <p>
+              {t(
+                locale,
+                `L'azione sarà registrata a nome di ${activeStaff}.`,
+                `The action will be recorded under ${activeStaff}'s name.`,
+              )}
+            </p>
+          </>
+        ) : null}
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={pending !== null && pendingPayment !== undefined}

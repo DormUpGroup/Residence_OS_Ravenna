@@ -58,6 +58,17 @@ export function notificationTarget(href?: string): { category: string; id: strin
   return null;
 }
 
+/** Documents (by id) with an unread manager notice, read from the link's `doc` parameter. */
+export function unreadDocumentIds(notifications: NotificationItem[]): Set<string> {
+  const ids = new Set<string>();
+  for (const n of notifications) {
+    if (n.read || (n.role !== "manager" && n.role !== "all") || !n.href) continue;
+    const doc = new URLSearchParams(n.href.split("#")[0].split("?")[1] ?? "").get("doc");
+    if (doc) ids.add(doc);
+  }
+  return ids;
+}
+
 /** Ids of records in `category` that have an unread manager notification. */
 export function unreadTargetIds(notifications: NotificationItem[], category: string): Set<string> {
   const ids = new Set<string>();

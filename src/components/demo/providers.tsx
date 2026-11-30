@@ -18,7 +18,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const hydrated = useSyncExternalStore(subscribeHydration, getHydrated, getServerHydrated);
   // Time-based admin tasks (overdue rent, upcoming check-in/out) appear once state is loaded.
   useEffect(() => {
-    if (hydrated) useResidenceStore.getState().syncScheduledTasks();
+    if (!hydrated) return;
+    // Reminders and overdue flips first, so the overdue-rent task sees the updated statuses.
+    useResidenceStore.getState().syncPaymentReminders();
+    useResidenceStore.getState().syncScheduledTasks();
   }, [hydrated]);
   // Wait two frames after hydration so pages have re-rendered with the saved state.
   const [settled, setSettled] = useState(false);

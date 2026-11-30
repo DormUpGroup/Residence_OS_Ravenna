@@ -8,6 +8,7 @@ import {
   DEMO_STORAGE_KEY,
 } from "@/lib/mock/seed";
 import { notificationCategory, notificationTarget } from "@/lib/nav-unread";
+import { derivePaymentReminders } from "@/lib/payment-reminders";
 import { applicationStatusLabel, bedHasConflict, findAvailableBeds, getBedContext, stayExtensionSlot } from "@/lib/selectors";
 import {
   applicantDocsApproved,
@@ -102,6 +103,8 @@ type ResidenceActions = {
   markCategoryNotificationsRead: (category: string) => void;
   /** Clicking a highlighted item clears just that item's unread marker. */
   markTargetNotificationsRead: (category: string, targetId: string) => void;
+  /** Opening an uploaded document clears its "new" marker. */
+  markDocumentSeen: (documentId: string) => void;
   resetDemoData: () => void;
 
   addInternalNote: (conversationId: string, note: string) => void;
@@ -158,6 +161,10 @@ type ResidenceActions = {
   /** Needs an attached receipt, or `received` when the money arrived without one. */
   verifyPayment: (id: string, opts?: { received?: boolean }) => boolean;
   rejectPaymentProof: (id: string, reason?: string) => boolean;
+  /** Undoes a verification of a paid payment (back to receipt-pending, pending or overdue). */
+  revokePaymentConfirmation: (id: string) => boolean;
+  /** Charges a paid payment again with a new due date and tells the payer. */
+  reissuePayment: (id: string, newDueDate: string) => boolean;
   sendPaymentReminder: (id: string) => boolean;
 
   createTask: (input: {
@@ -178,6 +185,8 @@ type ResidenceActions = {
   ) => void;
   /** Creates the time-based tasks (overdue rent, upcoming check-in / check-out). */
   syncScheduledTasks: () => void;
+  /** Sends the due-date reminders owed today and marks long-unpaid transfers overdue. */
+  syncPaymentReminders: () => void;
   toggleChecklistItem: (taskId: string, itemId: string) => void;
   addTaskComment: (taskId: string, author: string, body: string) => void;
   updateMaintenance: (
@@ -394,9 +403,22 @@ export const useResidenceStore = create<ResidenceStore>()(
 
       markTargetNotificationsRead: (category, targetId) =>
         set((state) => {
+          // A notice about one document stays unread until that document is opened.
           const hit = (n: NotificationItem) =>
-            !n.read && notificationTarget(n.href)?.category === category &&
+            !n.read &&
+            !n.href?.includes("doc=") &&
+            notificationTarget(n.href)?.category === category &&
             notificationTarget(n.href)?.id === targetId;
+          if (!state.notifications.some(hit)) return state;
+          return {
+            notifications: state.notifications.map((n) => (hit(n) ? { ...n, read: true } : n)),
+          };
+        }),
+
+      markDocumentSeen: (documentId) =>
+        set((state) => {
+          const hit = (n: NotificationItem) =>
+            !n.read && Boolean(n.href?.includes(`doc=${documentId}`));
           if (!state.notifications.some(hit)) return state;
           return {
             notifications: state.notifications.map((n) => (hit(n) ? { ...n, read: true } : n)),
@@ -625,7 +647,7 @@ export const useResidenceStore = create<ResidenceStore>()(
         const app = state.applications.find((a) => a.id === applicationId);
         if (!app) return false;
         // After the offer, a bed change goes through requestBedChange (applicant consent).
-        if (BED_CHANGE_STATUSES.has(app.status)) return false;
+        if (BED_CHANGE_STATUSES.has(app.status) && app.assignedBedId) return false;
         if (
           bedHasConflict(
             state.reservations,
@@ -1084,6 +1106,7 @@ export const useResidenceStore = create<ResidenceStore>()(
         const demoName =
           fileName ??
           `${requirementKey}-${applicant.lastName.toLowerCase()}.pdf`;
+        const docId = existing?.id ?? uid("doc");
         const preview =
           state.locale === "it"
             ? `Documento caricato: ${demoName}`
@@ -1108,7 +1131,7 @@ export const useResidenceStore = create<ResidenceStore>()(
             : [
                 ...s.documents,
                 {
-                  id: uid("doc"),
+                  id: docId,
                   title: requirement.title.en,
                   category: requirement.category,
                   ownerType: "applicant" as const,
@@ -1165,7 +1188,7 @@ export const useResidenceStore = create<ResidenceStore>()(
                 body: `${applicant.firstName} ${applicant.lastName} — ${requirement.title.en}`,
                 createdAt: nowIso(),
                 read: false,
-                href: `/manage/applications?id=${app.id}`,
+                href: `/manage/applications?id=${app.id}&doc=${docId}`,
               },
               ...s.notifications,
             ],
@@ -2027,6 +2050,76 @@ export const useResidenceStore = create<ResidenceStore>()(
         return true;
       },
 
+      revokePaymentConfirmation: (id) => {
+        const state = get();
+        const payment = state.payments.find((p) => p.id === id);
+        if (payment?.status !== "paid") return false;
+        const who = state.activeStaff;
+        const status: PaymentStatus = payment.proofFileName
+          ? "proof_submitted"
+          : payment.dueDate < format(DEMO_TODAY, "yyyy-MM-dd")
+            ? "overdue"
+            : "pending";
+        set((s) => ({
+          payments: s.payments.map((p) =>
+            p.id === id ? { ...p, status, paidAt: undefined, verifiedBy: undefined } : p,
+          ),
+          notifications: [
+            payerNotice(
+              s,
+              payment,
+              "Conferma pagamento annullata",
+              "Payment confirmation cancelled",
+              "La conferma del tuo pagamento è stata annullata. L'amministrazione verificherà di nuovo.",
+              "The confirmation of your payment was cancelled. The administration will check it again.",
+            ),
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(s.activityLog, who, "Cancelled payment confirmation", id),
+        }));
+        return true;
+      },
+
+      reissuePayment: (id, newDueDate) => {
+        const state = get();
+        const payment = state.payments.find((p) => p.id === id);
+        if (payment?.status !== "paid" || !newDueDate) return false;
+        const who = state.activeStaff;
+        set((s) => ({
+          payments: s.payments.map((p) =>
+            p.id === id
+              ? {
+                  ...p,
+                  status: "pending" as PaymentStatus,
+                  dueDate: newDueDate,
+                  paidAt: undefined,
+                  verifiedBy: undefined,
+                  proofSubmittedAt: undefined,
+                  proofNote: undefined,
+                  proofFileName: undefined,
+                  proofRejectedAt: undefined,
+                  proofRejectionReason: undefined,
+                  lastReminderAt: undefined,
+                  lastAutoReminderOn: undefined,
+                }
+              : p,
+          ),
+          notifications: [
+            payerNotice(
+              s,
+              payment,
+              "Nuova richiesta di pagamento",
+              "New payment request",
+              `Ti chiediamo di nuovo il pagamento di ${formatEuro(payment.amount, "it")}, scadenza ${newDueDate}.`,
+              `We are asking for the ${formatEuro(payment.amount, "en")} payment again, due ${newDueDate}.`,
+            ),
+            ...s.notifications,
+          ],
+          activityLog: pushActivity(s.activityLog, who, "Re-issued payment request", `${id} → ${newDueDate}`),
+        }));
+        return true;
+      },
+
       sendPaymentReminder: (id) => {
         const state = get();
         const payment = state.payments.find((p) => p.id === id);
@@ -2088,6 +2181,52 @@ export const useResidenceStore = create<ResidenceStore>()(
                 : { ...t, ...rest, priority, priorityLocked: true };
             }),
           };
+        }),
+
+      syncPaymentReminders: () =>
+        set((state) => {
+          const owed = derivePaymentReminders(state.payments, DEMO_TODAY);
+          if (owed.length === 0) return {};
+          const todayKey = format(DEMO_TODAY, "yyyy-MM-dd");
+          const byId = new Map(owed.map((r) => [r.paymentId, r]));
+          const notices: NotificationItem[] = [];
+          const payments = state.payments.map((p) => {
+            const r = byId.get(p.id);
+            if (!r) return p;
+            const amountIt = formatEuro(p.amount, "it");
+            const amountEn = formatEuro(p.amount, "en");
+            if (r.becomesOverdue) {
+              notices.push(
+                payerNotice(state, p, "Pagamento scaduto", "Payment overdue",
+                  `Il pagamento di ${amountIt} (scadenza ${p.dueDate}) risulta scaduto: nessun bonifico ricevuto.`,
+                  `Your ${amountEn} payment (due ${p.dueDate}) is overdue: no transfer was received.`),
+              );
+            } else if (r.kind === "before") {
+              notices.push(
+                payerNotice(state, p, "Pagamento in scadenza", "Payment due soon",
+                  `Il pagamento di ${amountIt} scade tra 7 giorni (${p.dueDate}).`,
+                  `Your ${amountEn} payment is due in 7 days (${p.dueDate}).`),
+              );
+            } else if (r.kind === "due") {
+              notices.push(
+                payerNotice(state, p, "Pagamento in scadenza oggi", "Payment due today",
+                  `Oggi scade il pagamento di ${amountIt}.`,
+                  `Your ${amountEn} payment is due today.`),
+              );
+            } else {
+              notices.push(
+                payerNotice(state, p, "Pagamento in ritardo", "Payment late",
+                  `Il pagamento di ${amountIt} è in ritardo di ${-r.days} giorni.`,
+                  `Your ${amountEn} payment is ${-r.days} day${r.days === -1 ? "" : "s"} late.`),
+              );
+            }
+            return {
+              ...p,
+              lastAutoReminderOn: todayKey,
+              status: r.becomesOverdue ? ("overdue" as PaymentStatus) : p.status,
+            };
+          });
+          return { payments, notifications: [...notices, ...state.notifications] };
         }),
 
       syncScheduledTasks: () =>

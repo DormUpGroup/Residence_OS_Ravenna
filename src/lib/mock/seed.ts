@@ -640,6 +640,8 @@ export function createSeedState(): ResidenceState {
       preferredRoomType: "single",
       preferredMoveIn: "2027-04-01",
       preferredMoveOut: "2027-09-30",
+      // Past the offer, so the bed is already chosen (A09-1).
+      assignedBedId: beds.find((b) => b.code === "A09-1")!.id,
       missingDocuments: ["enrollment"],
       timeline: [
         {
@@ -739,8 +741,19 @@ export function createSeedState(): ResidenceState {
       endDate: "2027-09-15",
       createdAt: "2026-11-15T16:00:00.000Z",
     },
+    {
+      id: "rsv-04",
+      applicantId: "apl-04",
+      bedId: beds.find((b) => b.code === "A09-1")!.id,
+      status: "confirmed",
+      startDate: "2027-04-01",
+      endDate: "2027-09-30",
+      createdAt: "2026-11-21T09:00:00.000Z",
+    },
   ];
   beds[13].status = "reserved";
+  const yukiBed = beds.find((b) => b.code === "A09-1");
+  if (yukiBed) yukiBed.status = "reserved";
 
   const contracts: Contract[] = residents.map((resident, index) => {
     const room = rooms.find((r) => r.id === beds.find((b) => b.id === resident.bedId)?.roomId);
@@ -1456,7 +1469,7 @@ export function createSeedState(): ResidenceState {
       body: "Passport scan — Yuki Tanaka in coda review.",
       createdAt: "2026-11-21T11:05:00.000Z",
       read: false,
-      href: "/manage/applications?id=app-04",
+      href: "/manage/applications?id=app-04&doc=doc-04",
     },
   ];
 

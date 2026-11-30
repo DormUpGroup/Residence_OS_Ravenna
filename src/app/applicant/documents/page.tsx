@@ -1,5 +1,7 @@
 "use client";
 
+import { format, parseISO } from "date-fns";
+import { enUS, it as itLocale } from "date-fns/locale";
 import { FileText, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +77,16 @@ export default function ApplicantDocumentsPage() {
                       {title}
                     </CardTitle>
                     {document?.fileName ? (
-                      <CardDescription>{document.fileName}</CardDescription>
+                      <CardDescription>
+                        {document.fileName}
+                        {document.uploadedAt
+                          ? ` · ${locale === "it" ? "caricato il" : "uploaded"} ${format(
+                              parseISO(document.uploadedAt),
+                              "d MMM yyyy, HH:mm",
+                              { locale: locale === "it" ? itLocale : enUS },
+                            )}`
+                          : ""}
+                      </CardDescription>
                     ) : (
                       <CardDescription>
                         {locale === "it"
