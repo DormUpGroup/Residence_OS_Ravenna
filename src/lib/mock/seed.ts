@@ -23,7 +23,7 @@ import type {
 } from "@/lib/types";
 import { CHECK_IN_CHECKLIST } from "@/lib/types";
 
-export const DEMO_STORAGE_KEY = "residence-os-ravenna-v8";
+export const DEMO_STORAGE_KEY = "residence-os-ravenna-v9";
 
 const property: PropertyConfig = {
   id: "prop-via-marconi",

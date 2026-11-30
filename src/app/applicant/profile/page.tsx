@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveApplicant } from "@/hooks/use-active-applicant";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { stayReasonLabel } from "@/lib/i18n/enum-labels";
 import { applicationStatusLabel } from "@/lib/selectors";
 import { useResidenceStore } from "@/store/use-residence-store";
 
@@ -59,6 +60,16 @@ export default function ApplicantProfilePage() {
             <span className="text-[var(--muted)]">{t.applicant.nationality}</span>
             <span className="font-medium">{applicant.nationality}</span>
           </div>
+          {applicant.stayReason ? (
+            <div className="flex justify-between gap-3">
+              <span className="text-[var(--muted)]">
+                {locale === "it" ? "Motivo del soggiorno" : "Reason for the stay"}
+              </span>
+              <span className="text-right font-medium">
+                {stayReasonLabel(locale, applicant.stayReason, applicant.stayReasonNote)}
+              </span>
+            </div>
+          ) : null}
           {applicant.university ? (
             <div className="flex justify-between gap-3">
               <span className="text-[var(--muted)]">{t.applicant.university}</span>

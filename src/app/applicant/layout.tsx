@@ -10,7 +10,9 @@ import {
   Tag,
   UserRound,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { PortalShell } from "@/components/layout/portal-shell";
+import { PropertyLogo } from "@/components/media/property-photo";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { useResidenceStore } from "@/store/use-residence-store";
 
@@ -21,6 +23,27 @@ export default function ApplicantLayout({
 }>) {
   const locale = useResidenceStore((s) => s.locale);
   const t = getDictionary(locale);
+  const pathname = usePathname();
+
+  // The invite form comes before any application exists, so it has no portal menu.
+  if (pathname.startsWith("/applicant/welcome")) {
+    return (
+      <div className="flex min-h-full flex-1 flex-col bg-[var(--brand-warm)]">
+        <header className="border-b border-[var(--border)] border-t-[3px] border-t-[var(--brand-lime)] bg-[var(--surface)]">
+          <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-3">
+            <PropertyLogo className="h-8 w-[4.75rem] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--brand-petrol)]">
+                {t.brand}
+              </div>
+              <div className="truncate text-sm font-semibold">{t.applicant.title}</div>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 pb-24">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <PortalShell

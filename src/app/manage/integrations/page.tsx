@@ -139,6 +139,7 @@ export default function ManageIntegrationsPage() {
   const integrations = useResidenceStore((s) => s.integrations);
   const simulateWebsiteApplication = useResidenceStore((s) => s.simulateWebsiteApplication);
   const simulateIncomingEmail = useResidenceStore((s) => s.simulateIncomingEmail);
+  const simulateInstagramMessage = useResidenceStore((s) => s.simulateInstagramMessage);
   const simulateResidentInquiry = useResidenceStore((s) => s.simulateResidentInquiry);
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -223,6 +224,16 @@ export default function ManageIntegrationsPage() {
               {busy === "email"
                 ? t(locale, "Ricezione…", "Receiving…")
                 : t(locale, "Nuova email in arrivo", "New incoming email")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => run("instagram", simulateInstagramMessage)}
+            >
+              {busy === "instagram"
+                ? t(locale, "Ricezione…", "Receiving…")
+                : t(locale, "Nuovo messaggio Instagram", "New Instagram message")}
             </Button>
             <Button
               size="sm"

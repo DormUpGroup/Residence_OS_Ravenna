@@ -3,13 +3,26 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { ChevronLeft, PenLine, Search, StickyNote, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Check,
+  ChevronLeft,
+  ExternalLink,
+  Link2,
+  PenLine,
+  Search,
+  ShieldQuestion,
+  StickyNote,
+  UserRound,
+  X,
+} from "lucide-react";
 import { ApplicationDetailDrawer } from "@/components/manage/applications/application-detail-drawer";
 import { ResidentDetailDrawer } from "@/components/manage/residents/resident-detail-drawer";
 import { PageHeader } from "@/components/manage/page-header";
 import { PersonAvatar } from "@/components/media/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -53,6 +66,9 @@ function participantPerson(
   applicants: ReturnType<typeof useResidenceStore.getState>["applicants"],
   residents: ReturnType<typeof useResidenceStore.getState>["residents"],
 ) {
+  if (conversation.lead && !conversation.participantId) {
+    return { firstName: conversation.lead.firstName, lastName: conversation.lead.lastName ?? "" };
+  }
   if (conversation.participantType === "applicant" && conversation.participantId) {
     const a = applicants.find((x) => x.id === conversation.participantId);
     if (a) return { firstName: a.firstName, lastName: a.lastName };
@@ -90,6 +106,14 @@ export default function ManageInboxPage() {
   const markConversationRead = useResidenceStore((s) => s.markConversationRead);
   const sendReply = useResidenceStore((s) => s.sendReply);
   const addInternalNote = useResidenceStore((s) => s.addInternalNote);
+  const acceptConversation = useResidenceStore((s) => s.acceptConversation);
+  const ignoreConversation = useResidenceStore((s) => s.ignoreConversation);
+  const sendPortalInvite = useResidenceStore((s) => s.sendPortalInvite);
+  const setRole = useResidenceStore((s) => s.setRole);
+  const router = useRouter();
+  // Ignoring a first contact deletes it, so it takes two confirmations.
+  const [ignoreStep, setIgnoreStep] = useState<0 | 1 | 2>(0);
+  const [inviteConfirm, setInviteConfirm] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("all");
@@ -416,6 +440,11 @@ export default function ManageInboxPage() {
                             <span className="shrink-0 text-[10px] uppercase tracking-wide text-[var(--muted)]/50">
                               {channelLabel(c.channel, locale)}
                             </span>
+                            {c.screening === "pending" ? (
+                              <span className="shrink-0 rounded bg-[var(--warning-soft)] px-1 text-[10px] font-medium text-[var(--warning)]">
+                                {locale === "it" ? "Da filtrare" : "To screen"}
+                              </span>
+                            ) : null}
                             <span
                               className={cn(
                                 "ml-auto shrink-0 text-[11px] tabular-nums",
@@ -579,6 +608,19 @@ export default function ManageInboxPage() {
                           <span className="whitespace-pre-wrap text-[var(--foreground)]">
                             {msg.body}
                           </span>
+                          {msg.portalInvite ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRole("applicant");
+                                router.push(`/applicant/welcome?invite=${msg.conversationId}`);
+                              }}
+                              className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              {locale === "it" ? "Apri portale candidati" : "Open applicant portal"}
+                            </button>
+                          ) : null}
                         </span>
                         {isStaff ? (
                           <PersonAvatar
@@ -592,6 +634,29 @@ export default function ManageInboxPage() {
                   })}
                 </div>
               </ScrollArea>
+              {selected.screening === "pending" ? (
+                <div className="border-t border-[var(--border)] bg-[var(--warning-soft)]/40 p-3">
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--foreground)]">
+                    <ShieldQuestion className="h-4 w-4 text-[var(--warning)]" />
+                    {locale === "it" ? "Primo contatto" : "First contact"}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    {locale === "it"
+                      ? "Controlla che non sia spam. Accetta per rispondere, oppure ignora per eliminare il contatto."
+                      : "Check it is not spam. Accept to reply, or ignore to delete the contact."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={() => acceptConversation(selected.id)}>
+                      <Check className="h-3.5 w-3.5" />
+                      {locale === "it" ? "Accetta conversazione" : "Accept conversation"}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setIgnoreStep(1)}>
+                      <X className="h-3.5 w-3.5" />
+                      {locale === "it" ? "Ignora" : "Ignore"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
               <div className="border-t border-[var(--border)] p-3">
                 {drafting ? (
                   <p className="mb-2 flex items-center gap-1 text-[11px] text-[var(--muted)]">
@@ -651,8 +716,27 @@ export default function ManageInboxPage() {
                     <StickyNote className="h-3.5 w-3.5" />
                     {locale === "it" ? "Nota interna" : "Add internal note"}
                   </Button>
+                  {selected.screening === "accepted" && !selected.participantId ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setInviteConfirm(true)}
+                      disabled={Boolean(selected.portalInviteSentAt)}
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      {selected.portalInviteSentAt
+                        ? locale === "it"
+                          ? "Link portale inviato"
+                          : "Portal link sent"
+                        : locale === "it"
+                          ? "Invia link portale candidati"
+                          : "Send applicant portal link"}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
+              )}
             </>
           )}
         </section>
@@ -697,6 +781,18 @@ export default function ManageInboxPage() {
                           : locale === "it"
                             ? "Professionista"
                             : "Professional"}
+                      </li>
+                    </ul>
+                  ) : selected.lead ? (
+                    <ul className="mt-2 space-y-1 text-xs">
+                      <li className="font-medium text-[var(--foreground)]">
+                        {selected.lead.firstName} {selected.lead.lastName}
+                      </li>
+                      <li className="text-[var(--muted)]">{selected.lead.contact}</li>
+                      <li className="text-[var(--muted)]">
+                        {locale === "it"
+                          ? "Primo contatto — nessuna candidatura ancora"
+                          : "First contact — no application yet"}
                       </li>
                     </ul>
                   ) : (
@@ -812,6 +908,50 @@ export default function ManageInboxPage() {
           locale={locale}
         />
       ) : null}
+      <ConfirmDialog
+        open={ignoreStep === 1}
+        title={locale === "it" ? "Ignorare questo contatto?" : "Ignore this contact?"}
+        confirmLabel={locale === "it" ? "Sì, ignora" : "Yes, ignore"}
+        cancelLabel={locale === "it" ? "Annulla" : "Cancel"}
+        onConfirm={() => setIgnoreStep(2)}
+        onCancel={() => setIgnoreStep(0)}
+      >
+        {locale === "it"
+          ? "La conversazione non riceverà risposta."
+          : "The conversation will not get a reply."}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={ignoreStep === 2}
+        title={locale === "it" ? "Conferma definitiva" : "Final confirmation"}
+        confirmLabel={locale === "it" ? "Elimina contatto" : "Delete contact"}
+        cancelLabel={locale === "it" ? "Annulla" : "Cancel"}
+        onConfirm={() => {
+          if (selected) ignoreConversation(selected.id);
+          setIgnoreStep(0);
+          setSelectedId(null);
+          setMobileChatOpen(false);
+        }}
+        onCancel={() => setIgnoreStep(0)}
+      >
+        {locale === "it"
+          ? "Il contatto e i suoi messaggi verranno eliminati definitivamente."
+          : "The contact and its messages will be deleted permanently."}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={inviteConfirm}
+        title={locale === "it" ? "Inviare il link al portale?" : "Send the portal link?"}
+        confirmLabel={locale === "it" ? "Invia link" : "Send link"}
+        cancelLabel={locale === "it" ? "Annulla" : "Cancel"}
+        onConfirm={() => {
+          if (selected) sendPortalInvite(selected.id);
+          setInviteConfirm(false);
+        }}
+        onCancel={() => setInviteConfirm(false)}
+      >
+        {locale === "it"
+          ? "La persona riceverà nella chat il link al modulo del portale candidati."
+          : "The person gets the link to the applicant portal form in this chat."}
+      </ConfirmDialog>
       <Drawer
         open={contactOpen && contact?.kind === "none"}
         onClose={() => setContactOpen(false)}

@@ -11,6 +11,11 @@ export const EMAIL_INQUIRY =
 export const WEBSITE_APPLICANT_EMAIL = "lea.hoffmann@erasmus.demo";
 export const EMAIL_APPLICANT_EMAIL = "noah.berg@demo.mail";
 
+/** First contact by Instagram DM used by the integration simulator. */
+export const INSTAGRAM_HANDLE = "@marta.kowalska";
+export const INSTAGRAM_DM =
+  "Ciao! I saw Via Marconi on Instagram. I start an internship in Ravenna in March — is there a single room for about four months?";
+
 export type InquiryExtraction = {
   language: Locale;
   profileType: "student" | "professional" | null;

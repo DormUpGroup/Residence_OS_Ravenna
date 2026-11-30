@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/types";
+import type { Locale, StayReason } from "@/lib/types";
 
 type Pair = { it: string; en: string };
 
@@ -57,3 +57,16 @@ export const documentCategoryLabel = (locale: Locale, value: string) =>
 export const roomTypeLabel = (locale: Locale, value: string) => pick(ROOM_TYPE, locale, value);
 export const stayChangeTypeLabel = (locale: Locale, value: string) =>
   pick(STAY_CHANGE_TYPE, locale, value);
+
+const STAY_REASON: Record<StayReason, Pair> = {
+  study: { it: "Studio", en: "Study" },
+  erasmus: { it: "Erasmus / scambio", en: "Erasmus / exchange" },
+  work: { it: "Lavoro / tirocinio", en: "Work / internship" },
+  other: { it: "Altro", en: "Other" },
+};
+
+/** Reason for the stay from the portal form ("Other" shows the applicant's own words). */
+export function stayReasonLabel(locale: Locale, reason: StayReason, note?: string): string {
+  if (reason === "other" && note) return note;
+  return STAY_REASON[reason][locale];
+}

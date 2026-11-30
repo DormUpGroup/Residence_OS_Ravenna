@@ -160,7 +160,12 @@ export interface Applicant {
   preferredMoveIn: string;
   preferredMoveOut: string;
   notes?: string;
+  /** Why the person comes to Ravenna (portal form). */
+  stayReason?: StayReason;
+  stayReasonNote?: string;
 }
+
+export type StayReason = "study" | "erasmus" | "work" | "other";
 
 export interface ResidentNotificationPrefs {
   announcements: boolean;
@@ -282,6 +287,11 @@ export interface Conversation {
   unreadCount: number;
   applicationId?: string;
   internalNotes: string[];
+  /** First contact (non-website channels): waits for the spam filter, then for the portal form. */
+  screening?: "pending" | "accepted";
+  /** Who wrote, until the portal form creates an applicant. */
+  lead?: { firstName: string; lastName?: string; contact: string };
+  portalInviteSentAt?: string;
 }
 
 export interface Message {
@@ -294,6 +304,8 @@ export interface Message {
   channel?: MessageChannel;
   isInternalNote?: boolean;
   aiDraft?: boolean;
+  /** Staff message carrying the link to the applicant portal form. */
+  portalInvite?: boolean;
 }
 
 export interface MaintenanceComment {

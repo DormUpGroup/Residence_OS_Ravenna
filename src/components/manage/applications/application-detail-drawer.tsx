@@ -32,7 +32,7 @@ import { APPLICATION_PIPELINE } from "@/lib/types";
 import { cn, formatEuro } from "@/lib/utils";
 import { useResidenceStore } from "@/store/use-residence-store";
 import { localizeContent } from "@/lib/i18n/content";
-import { paymentTypeLabel } from "@/lib/i18n/enum-labels";
+import { paymentTypeLabel, stayReasonLabel } from "@/lib/i18n/enum-labels";
 import { DocumentChecklist } from "@/components/manage/applications/document-status";
 import { BedDots } from "@/components/manage/bed-dots";
 import { getApplicationDocChecklist, summarizeDocChecklist } from "@/lib/applicant";
@@ -720,6 +720,11 @@ export function ApplicationDetailDrawer({
               <dl className="grid grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] items-baseline gap-x-6 gap-y-2.5 text-sm">
                 <FieldRow label="Email">{applicant.email}</FieldRow>
                 <FieldRow label={t(locale, "Telefono", "Phone")}>{applicant.phone}</FieldRow>
+                {applicant.stayReason ? (
+                  <FieldRow label={t(locale, "Motivo del soggiorno", "Reason for the stay")}>
+                    {stayReasonLabel(locale, applicant.stayReason, applicant.stayReasonNote)}
+                  </FieldRow>
+                ) : null}
                 {applicant.university ? (
                   <FieldRow label={t(locale, "Università", "University")}>
                     {applicant.university}

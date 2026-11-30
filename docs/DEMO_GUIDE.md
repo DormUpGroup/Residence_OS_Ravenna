@@ -47,6 +47,16 @@ After check-in, the resident dropdown follows the new resident. For the support 
 13. **Completa check-in**.
 14. Demo control → Resident. Lea’s apartment, room, and contract dates are the ones just assigned. Occupancy in **Gestione → Occupazione** shows the same bed as occupied.
 
+## Scenario A2 — first contact by Instagram or email
+
+1. **Integrazioni → Nuovo messaggio Instagram** (or **Nuova email in arrivo**). Only a conversation is created, marked **Da filtrare**; there is no applicant yet.
+2. In **Inbox** the composer is replaced by the spam filter. **Ignora** asks twice and then deletes the contact. **Accetta conversazione** opens the composer.
+3. Reply, then **Invia link portale candidati** (with confirmation). The link appears in the chat.
+4. **Apri portale candidati** in that message switches to the applicant role and opens the form (name, contact, citizenship, dates, status, reason for the stay; no documents).
+5. **Invia e continua** creates the applicant and a `new_inquiry` application. Back in Management, **Candidature** shows the new row in yellow, and the contact in Inbox opens that application.
+
+Website requests (Scenario A) skip this: the site form already holds the data, so they go straight to **Candidature**, also in yellow.
+
 ## Scenario B — resident support
 
 1. Demo control → Resident → **Elena Rossi**.

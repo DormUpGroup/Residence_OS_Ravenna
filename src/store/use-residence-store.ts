@@ -17,6 +17,8 @@ import {
 } from "@/lib/applicant";
 import type {
   ActivityEvent,
+  ProfileType,
+  StayReason,
   Announcement,
   Application,
   ApplicationStatus,
@@ -48,6 +50,8 @@ import {
   EMAIL_APPLICANT_EMAIL,
   EMAIL_INQUIRY,
   ERASMUS_INQUIRY,
+  INSTAGRAM_DM,
+  INSTAGRAM_HANDLE,
   WEBSITE_APPLICANT_EMAIL,
   classifyMaintenance,
   draftMissingDocumentReminder,
@@ -265,12 +269,20 @@ type ResidenceActions = {
     applicantId: string;
     applicationId: string;
   };
-  simulateIncomingEmail: () => {
-    created: boolean;
-    conversationId: string;
-    applicantId: string;
-    applicationId: string;
-  };
+  /** First contact by email: a conversation only, waiting for the spam filter. */
+  simulateIncomingEmail: () => { created: boolean; conversationId: string };
+  /** First contact by Instagram DM: a conversation only, waiting for the spam filter. */
+  simulateInstagramMessage: () => { created: boolean; conversationId: string };
+  acceptConversation: (conversationId: string) => void;
+  /** Deletes a first contact with its messages and notices. */
+  ignoreConversation: (conversationId: string) => void;
+  /** Sends the applicant-portal link in the chat. */
+  sendPortalInvite: (conversationId: string) => boolean;
+  /** Portal form filled in from an invite: creates the applicant and the application. */
+  submitApplicantOnboarding: (
+    conversationId: string,
+    form: ApplicantOnboardingForm,
+  ) => { applicantId: string; applicationId: string } | null;
   simulateResidentInquiry: () => {
     created: boolean;
     conversationId: string;
@@ -279,6 +291,118 @@ type ResidenceActions = {
 };
 
 export type ResidenceStore = ResidenceState & ResidenceActions;
+
+export type ApplicantOnboardingForm = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  nationality: string;
+  moveIn: string;
+  moveOut: string;
+  profileType: ProfileType;
+  stayReason: StayReason;
+  stayReasonNote?: string;
+};
+
+type FirstContactChannel = "email" | "instagram";
+
+const FIRST_CONTACT: Record<
+  FirstContactChannel,
+  { firstName: string; lastName: string; contact: string; subject: string; body: string }
+> = {
+  email: {
+    firstName: "Noah",
+    lastName: "Berg",
+    contact: EMAIL_APPLICANT_EMAIL,
+    subject: "Room request",
+    body: EMAIL_INQUIRY,
+  },
+  instagram: {
+    firstName: "Marta",
+    lastName: "Kowalska",
+    contact: INSTAGRAM_HANDLE,
+    subject: "Instagram DM",
+    body: INSTAGRAM_DM,
+  },
+};
+
+/** New first-contact conversation (no applicant yet), or the existing one for that contact. */
+function openFirstContact(
+  state: ResidenceStore,
+  channel: FirstContactChannel,
+): { created: boolean; conversationId: string; patch?: Partial<ResidenceStore> } {
+  const preset = FIRST_CONTACT[channel];
+  const existing = state.conversations.find(
+    (c) =>
+      c.channel === channel &&
+      (c.lead?.contact === preset.contact ||
+        (c.participantType === "applicant" &&
+          state.applicants.some((a) => a.id === c.participantId && a.email === preset.contact))),
+  );
+  if (existing) return { created: false, conversationId: existing.id };
+  const conversationId = uid("cnv");
+  const at = nowIso();
+  const name = `${preset.firstName} ${preset.lastName}`;
+  return {
+    created: true,
+    conversationId,
+    patch: {
+      conversations: [
+        {
+          id: conversationId,
+          subject: preset.subject,
+          participantType: "applicant",
+          channel,
+          status: "open",
+          updatedAt: at,
+          unreadCount: 1,
+          internalNotes: [],
+          screening: "pending",
+          lead: { firstName: preset.firstName, lastName: preset.lastName, contact: preset.contact },
+        },
+        ...state.conversations,
+      ],
+      messages: [
+        ...state.messages,
+        {
+          id: uid("msg"),
+          conversationId,
+          sender: "applicant",
+          senderName: name,
+          body: preset.body,
+          sentAt: at,
+          channel,
+        },
+      ],
+      notifications: [
+        {
+          id: uid("ntf"),
+          role: "manager",
+          title:
+            state.locale === "it"
+              ? channel === "email"
+                ? "Nuovo contatto via email"
+                : "Nuovo contatto da Instagram"
+              : channel === "email"
+                ? "New email contact"
+                : "New Instagram contact",
+          body: name,
+          createdAt: at,
+          read: false,
+          href: `/manage/inbox?conversation=${conversationId}`,
+        },
+        ...state.notifications,
+      ],
+      activityLog: pushActivity(
+        state.activityLog,
+        channel === "email" ? "Email" : "Instagram",
+        "First contact received",
+        name,
+      ),
+    },
+  };
+}
 
 const LOCALIZED_COLLECTIONS = [
   "apartments",
@@ -513,8 +637,9 @@ export const useResidenceStore = create<ResidenceStore>()(
                 : c,
             ),
             notifications:
-              conversation.participantType === "applicant" ||
-              conversation.participantType === "resident"
+              (conversation.participantType === "applicant" ||
+                conversation.participantType === "resident") &&
+              conversation.participantId
                 ? [
                     {
                       id: uid("ntf"),
@@ -3070,6 +3195,15 @@ export const useResidenceStore = create<ResidenceStore>()(
               read: false,
               href: `/manage/inbox?conversation=${conversationId}`,
             },
+            {
+              id: uid("ntf"),
+              role: "manager" as const,
+              title: s.locale === "it" ? "Nuova candidatura dal sito" : "New website application",
+              body: "Lea Hoffmann",
+              createdAt: at,
+              read: false,
+              href: `/manage/applications?id=${applicationId}`,
+            },
             ...s.notifications,
           ],
           activityLog: pushActivity(
@@ -3083,48 +3217,112 @@ export const useResidenceStore = create<ResidenceStore>()(
       },
 
       simulateIncomingEmail: () => {
-        const state = get();
-        const existing = state.applicants.find((a) => a.email === EMAIL_APPLICANT_EMAIL);
-        if (existing) {
-          const application = state.applications.find((a) => a.applicantId === existing.id);
-          const conversation = state.conversations.find(
-            (c) => c.participantType === "applicant" && c.participantId === existing.id,
-          );
-          set({ activeApplicantId: existing.id });
+        const result = openFirstContact(get(), "email");
+        if (result.patch) set(result.patch);
+        return { created: result.created, conversationId: result.conversationId };
+      },
+
+      simulateInstagramMessage: () => {
+        const result = openFirstContact(get(), "instagram");
+        if (result.patch) set(result.patch);
+        return { created: result.created, conversationId: result.conversationId };
+      },
+
+      acceptConversation: (conversationId) =>
+        set((s) => {
+          const c = s.conversations.find((x) => x.id === conversationId);
+          if (!c || c.screening !== "pending") return s;
           return {
-            created: false,
-            conversationId: conversation?.id ?? "",
-            applicantId: existing.id,
-            applicationId: application?.id ?? "",
+            conversations: s.conversations.map((x) =>
+              x.id === conversationId ? { ...x, screening: "accepted" as const } : x,
+            ),
+            activityLog: pushActivity(
+              s.activityLog,
+              s.activeStaff,
+              "Accepted conversation",
+              [c.lead?.firstName, c.lead?.lastName].filter(Boolean).join(" "),
+            ),
           };
-        }
-        const extracted = extractInquiry(EMAIL_INQUIRY);
-        const dates =
-          extracted.moveIn && extracted.moveOut
-            ? { moveIn: extracted.moveIn, moveOut: extracted.moveOut }
-            : stayFromMonths(DEMO_TODAY, 9, 6);
+        }),
+
+      ignoreConversation: (conversationId) =>
+        set((s) => {
+          const c = s.conversations.find((x) => x.id === conversationId);
+          if (!c) return s;
+          return {
+            conversations: s.conversations.filter((x) => x.id !== conversationId),
+            messages: s.messages.filter((m) => m.conversationId !== conversationId),
+            notifications: s.notifications.filter(
+              (n) => !n.href?.includes(`conversation=${conversationId}`),
+            ),
+            activityLog: pushActivity(
+              s.activityLog,
+              s.activeStaff,
+              "Ignored first contact",
+              [c.lead?.firstName, c.lead?.lastName].filter(Boolean).join(" ") || c.subject,
+            ),
+          };
+        }),
+
+      sendPortalInvite: (conversationId) => {
+        const s = get();
+        const c = s.conversations.find((x) => x.id === conversationId);
+        if (!c || c.participantId || c.screening !== "accepted") return false;
+        const at = nowIso();
+        const body =
+          s.locale === "it"
+            ? "Per continuare, compila il modulo sul portale candidati: ti chiediamo i dati di contatto, il periodo del soggiorno e il motivo. I documenti arriveranno dopo."
+            : "To continue, please fill in the form on the applicant portal: we ask for your contact details, the stay period and the reason. Documents come later.";
+        set({
+          conversations: s.conversations.map((x) =>
+            x.id === conversationId
+              ? { ...x, portalInviteSentAt: at, updatedAt: at, status: "pending" as const }
+              : x,
+          ),
+          messages: [
+            ...s.messages,
+            {
+              id: uid("msg"),
+              conversationId,
+              sender: "staff",
+              senderName: s.activeStaff,
+              body,
+              sentAt: at,
+              channel: c.channel,
+              portalInvite: true,
+            },
+          ],
+          activityLog: pushActivity(s.activityLog, s.activeStaff, "Sent applicant portal link", c.subject),
+        });
+        return true;
+      },
+
+      submitApplicantOnboarding: (conversationId, form) => {
+        const s = get();
+        const c = s.conversations.find((x) => x.id === conversationId);
+        if (!c || c.participantId) return null;
         const applicantId = uid("apl");
         const applicationId = uid("app");
-        const conversationId = uid("cnv");
         const at = nowIso();
-        set((s) => ({
+        const name = `${form.firstName} ${form.lastName}`;
+        set({
           activeApplicantId: applicantId,
           applicants: [
             ...s.applicants,
             {
               id: applicantId,
-              firstName: "Noah",
-              lastName: "Berg",
-              email: EMAIL_APPLICANT_EMAIL,
-              phone: "+46 70 555 0192",
-              nationality: "SE",
-              preferredLanguage: "en" as const,
-              profileType: "student" as const,
-              university: "Università di Bologna — Campus Ravenna",
-              preferredRoomType: "single" as const,
-              preferredMoveIn: dates.moveIn,
-              preferredMoveOut: dates.moveOut,
-              notes: extracted.summary.en,
+              firstName: form.firstName,
+              lastName: form.lastName,
+              email: form.email,
+              phone: form.phone,
+              nationality: form.nationality,
+              preferredLanguage: s.locale,
+              profileType: form.profileType,
+              preferredRoomType: "single",
+              preferredMoveIn: form.moveIn,
+              preferredMoveOut: form.moveOut,
+              stayReason: form.stayReason,
+              stayReasonNote: form.stayReasonNote,
             },
           ],
           applications: [
@@ -3133,59 +3331,59 @@ export const useResidenceStore = create<ResidenceStore>()(
               id: applicationId,
               applicantId,
               submittedAt: at,
-              status: "new_inquiry" as const,
-              preferredRoomType: "single" as const,
-              preferredMoveIn: dates.moveIn,
-              preferredMoveOut: dates.moveOut,
-              notes: EMAIL_INQUIRY,
-              missingDocuments: ["enrollment"],
+              status: "new_inquiry",
+              preferredRoomType: "single",
+              preferredMoveIn: form.moveIn,
+              preferredMoveOut: form.moveOut,
+              missingDocuments: ["passport"],
               timeline: [
-                { id: uid("atl"), at, actor: "Email", label: "Incoming email received" },
+                { id: uid("atl"), at, actor: name, label: "Applicant portal form submitted" },
               ],
             },
           ],
-          conversations: [
-            {
-              id: conversationId,
-              subject: "Enrollment certificate",
-              participantType: "applicant" as const,
-              participantId: applicantId,
-              channel: "email" as const,
-              status: "open" as const,
-              updatedAt: at,
-              unreadCount: 1,
-              applicationId,
-              internalNotes: [],
-            },
-            ...s.conversations,
-          ],
+          conversations: s.conversations.map((x) =>
+            x.id === conversationId
+              ? {
+                  ...x,
+                  participantId: applicantId,
+                  applicationId,
+                  lead: undefined,
+                  screening: undefined,
+                  updatedAt: at,
+                  unreadCount: x.unreadCount + 1,
+                }
+              : x,
+          ),
           messages: [
             ...s.messages,
             {
               id: uid("msg"),
               conversationId,
-              sender: "applicant" as const,
-              senderName: "Noah Berg",
-              body: EMAIL_INQUIRY,
+              sender: "system",
+              senderName: "Residence OS",
+              body:
+                s.locale === "it"
+                  ? `${name} ha compilato il modulo sul portale candidati.`
+                  : `${name} filled in the applicant portal form.`,
               sentAt: at,
-              channel: "email" as const,
+              channel: c.channel,
             },
           ],
           notifications: [
             {
               id: uid("ntf"),
-              role: "manager" as const,
-              title: s.locale === "it" ? "Nuova email" : "New email",
-              body: "Noah Berg",
+              role: "manager",
+              title: s.locale === "it" ? "Nuova candidatura dal portale" : "New application from the portal",
+              body: name,
               createdAt: at,
               read: false,
-              href: `/manage/inbox?conversation=${conversationId}`,
+              href: `/manage/applications?id=${applicationId}`,
             },
             ...s.notifications,
           ],
-          activityLog: pushActivity(s.activityLog, "Email", "Simulated incoming email", "Noah Berg"),
-        }));
-        return { created: true, conversationId, applicantId, applicationId };
+          activityLog: pushActivity(s.activityLog, name, "Submitted applicant portal form"),
+        });
+        return { applicantId, applicationId };
       },
 
       simulateResidentInquiry: () => {
