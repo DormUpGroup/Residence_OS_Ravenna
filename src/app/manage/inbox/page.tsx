@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { format, parseISO } from "date-fns";
 import { enUS, it } from "date-fns/locale";
-import { PenLine, Search, StickyNote } from "lucide-react";
+import { ChevronLeft, PenLine, Search, StickyNote, UserRound } from "lucide-react";
+import { ApplicationDetailDrawer } from "@/components/manage/applications/application-detail-drawer";
+import { ResidentDetailDrawer } from "@/components/manage/residents/resident-detail-drawer";
 import { PageHeader } from "@/components/manage/page-header";
 import { PersonAvatar } from "@/components/media/person-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -93,6 +96,9 @@ export default function ManageInboxPage() {
   const [replyBody, setReplyBody] = useState("");
   const [aiDraftActive, setAiDraftActive] = useState(false);
   const [drafting, setDrafting] = useState(false);
+  // Phones show either the list or one chat full screen (null = follow the URL).
+  const [mobileChatOpen, setMobileChatOpen] = useState<boolean | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
 
   const dateLocale = locale === "it" ? it : enUS;
 
@@ -131,6 +137,8 @@ export default function ManageInboxPage() {
         ? queryConversationId
         : (filteredConversations[0]?.id ?? null);
 
+  const chatOpenOnPhone = mobileChatOpen ?? Boolean(queryConversationId);
+
   useEffect(() => {
     if (queryConversationId && effectiveSelectedId === queryConversationId) {
       markConversationRead(queryConversationId);
@@ -156,6 +164,7 @@ export default function ManageInboxPage() {
     (id: string) => {
       seen(id);
       setSelectedId(id);
+      setMobileChatOpen(true);
       markConversationRead(id);
       setReplyBody("");
       setAiDraftActive(false);
@@ -178,6 +187,21 @@ export default function ManageInboxPage() {
     if (!selected?.applicationId) return null;
     return applications.find((a) => a.id === selected.applicationId) ?? null;
   }, [selected, applications]);
+
+  // Contact card behind the name: resident detail, the application, or "no data yet".
+  const contact = useMemo(() => {
+    if (!selected) return null;
+    if (selected.participantType === "resident" && participant) {
+      return { kind: "resident" as const, id: participant.id };
+    }
+    if (selected.participantType === "applicant") {
+      const applicationId =
+        relatedApplication?.id ??
+        applications.find((a) => a.applicantId === selected.participantId)?.id;
+      if (applicationId) return { kind: "application" as const, id: applicationId };
+    }
+    return { kind: "none" as const, id: selected.id };
+  }, [selected, participant, relatedApplication, applications]);
 
   const bedId =
     relatedApplication?.assignedBedId ??
@@ -294,7 +318,12 @@ export default function ManageInboxPage() {
 
       <div className="grid min-h-0 flex-1 border-t border-[var(--border)] lg:grid-cols-[minmax(240px,280px)_1fr_minmax(260px,300px)]">
         {/* Left — conversation list */}
-        <aside className="flex min-h-[280px] min-w-0 flex-col overflow-hidden border-b border-[var(--border)] lg:min-h-0 lg:border-b-0 lg:border-r">
+        <aside
+          className={cn(
+            "min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden border-b border-[var(--border)] lg:flex lg:min-h-0 lg:border-b-0 lg:border-r",
+            chatOpenOnPhone ? "hidden" : "flex",
+          )}
+        >
           <div className="space-y-2 border-b border-[var(--border)] p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--muted)]" />
@@ -428,7 +457,15 @@ export default function ManageInboxPage() {
         </aside>
 
         {/* Center — thread + composer */}
-        <section className="flex min-h-[360px] min-w-0 flex-col border-b border-[var(--border)] lg:min-h-0 lg:border-b-0 lg:border-r">
+        <section
+          className={cn(
+            "min-w-0 flex-col lg:static lg:z-auto lg:flex lg:min-h-0 lg:border-r lg:pb-0",
+            // Phone: one chat over the whole screen, like a messenger.
+            chatOpenOnPhone
+              ? "fixed inset-0 z-40 flex bg-[var(--surface)] pb-[env(safe-area-inset-bottom)]"
+              : "hidden",
+          )}
+        >
           {!selected ? (
             <div className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--muted)]">
               {locale === "it"
@@ -437,7 +474,15 @@ export default function ManageInboxPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-2">
+              <div className="flex items-center gap-1 border-b border-[var(--border)] px-1.5 py-1.5 lg:gap-2.5 lg:px-4 lg:py-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileChatOpen(false)}
+                  aria-label={locale === "it" ? "Torna alle conversazioni" : "Back to conversations"}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--foreground)] hover:bg-[var(--surface-muted)] lg:hidden"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
                 {(() => {
                   const person = participantPerson(
                     selected,
@@ -445,7 +490,12 @@ export default function ManageInboxPage() {
                     residents,
                   );
                   return (
-                    <>
+                    <button
+                      type="button"
+                      onClick={() => setContactOpen(true)}
+                      title={locale === "it" ? "Apri contatto" : "Open contact"}
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-[var(--surface-muted)]"
+                    >
                       <PersonAvatar
                         firstName={person.firstName}
                         lastName={person.lastName}
@@ -463,8 +513,11 @@ export default function ManageInboxPage() {
                             {channelLabel(selected.channel, locale)}
                           </span>
                         </div>
+                        <div className="text-[11px] text-[var(--muted)]">
+                          {locale === "it" ? "Tocca per il contatto" : "Tap for contact details"}
+                        </div>
                       </div>
-                    </>
+                    </button>
                   );
                 })()}
               </div>
@@ -605,7 +658,7 @@ export default function ManageInboxPage() {
         </section>
 
         {/* Right — context */}
-        <aside className="flex min-h-[240px] flex-col bg-[var(--surface-muted)]/30 lg:min-h-0">
+        <aside className="hidden min-h-[240px] flex-col bg-[var(--surface-muted)]/30 lg:flex lg:min-h-0">
           <div className="border-b border-[var(--border)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
             {locale === "it" ? "Contesto" : "Context"}
           </div>
@@ -740,6 +793,53 @@ export default function ManageInboxPage() {
           </ScrollArea>
         </aside>
       </div>
+
+      {contactOpen && contact?.kind === "resident" ? (
+        <ResidentDetailDrawer
+          key={contact.id}
+          residentId={contact.id}
+          open
+          onClose={() => setContactOpen(false)}
+          locale={locale}
+        />
+      ) : null}
+      {contactOpen && contact?.kind === "application" ? (
+        <ApplicationDetailDrawer
+          key={contact.id}
+          applicationId={contact.id}
+          open
+          onClose={() => setContactOpen(false)}
+          locale={locale}
+        />
+      ) : null}
+      <Drawer
+        open={contactOpen && contact?.kind === "none"}
+        onClose={() => setContactOpen(false)}
+        title={selected ? participantName(selected, applicants, residents) : ""}
+        widthClass="w-[min(92vw,26rem)]"
+      >
+        <div className="flex flex-col items-center gap-2 py-6 text-center">
+          <UserRound className="h-8 w-8 text-[var(--muted)]" />
+          <p className="text-sm font-medium">
+            {locale === "it" ? "Nessun dato ancora" : "No data yet"}
+          </p>
+          <p className="max-w-xs text-xs text-[var(--muted)]">
+            {locale === "it"
+              ? "Primo contatto: non ci sono ancora una candidatura o un residente collegati."
+              : "First contact: there is no application or resident linked yet."}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => setContactOpen(false)}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            {locale === "it" ? "Torna alla conversazione" : "Back to conversation"}
+          </Button>
+        </div>
+      </Drawer>
     </div>
   );
 }
